@@ -1,0 +1,22 @@
+# Plastinka
+
+Vinyl music player with a mini DJ rack, made to run in the browser and install like a desktop app.
+
+**Open:** https://yaromyrmysiw-bit.github.io/plastinka/
+
+## Install as a program
+1. Open the link in **Chrome** or **Edge**.
+2. Click the install icon in the address bar (or menu ⋮ → *Install Plastinka*).
+3. Plastinka appears on the desktop and in the Start menu, opens in its own window and works offline.
+
+On Android: menu → *Add to Home screen*. On iPhone/iPad (Safari): Share → *Add to Home Screen*.
+
+## What it does
+- Your own music (MP3, M4A, FLAC, WAV, OGG, Opus): drag files or whole folders in. Files never leave your device.
+- Spinning records with album art, a tonearm you can drag, records you can scrub by hand.
+- Library with albums, liked songs, playlists, queue, search; synced lyrics from `.lrc` files.
+- DJ tools: pitch up to +300%, key lock, reverb, distortion, filter, 10-band EQ with presets, beat sync, smart transitions by tempo, key and energy, hot cues, loop, vinyl brake, sampler pads.
+- Six styles (Focus, DJ desk, Studio, Turntable, Crate, Bento), light and dark, 10 accent colours, window colours, four languages (English, Українська, Русский, العربية).
+- Mini player on top of other windows (Chrome / Edge), resizable.
+
+Demo tracks are generated in the browser and are free of rights.
