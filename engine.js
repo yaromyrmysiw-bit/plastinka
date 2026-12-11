@@ -390,7 +390,7 @@ function coverHue(src) {
     im.onerror = () => res(null); im.src = src;
   });
 }
-E.on('track', t => coverHue(t && t.cover).then(h => { E.coverHue = h; if (E.s.surface === 'cover') applyTheme(); }));
+E.on('track', t => makeGlow(t && t.cover)); E.on('track', t => coverHue(t && t.cover).then(h => { E.coverHue = h; if (E.s.surface === 'cover') applyTheme(); }));
 
 /* typographic paper label for tracks without artwork */
 const LABELS = [['#ECE4D0', '#1D1D1F', '#C8102E'], ['#1F3A5F', '#F4EFE6', '#F2B134'], ['#F2B134', '#1D1D1F', '#1D1D1F'], ['#C8102E', '#FFF4E6', '#FFF4E6'], ['#0E7C66', '#F4EFE6', '#F4EFE6'], ['#2B2D42', '#EDF2F4', '#EF233C'], ['#F7D6E0', '#2B2D42', '#7B2CBF'], ['#121212', '#F5F5F5', '#FF6B35']];
@@ -1426,7 +1426,7 @@ const ACTS = {
   play: () => E.toggle(), prev: () => E.prev(), next: () => E.next(),
   shuffle: () => E.set('shuffle', !E.s.shuffle), repeat: () => E.cycleRepeat(), sync: () => E.set('sync', !E.s.sync),
   mute: () => E.set('muted', !E.s.muted), add: () => { pickers(); fileInput.click(); }, folder: () => { pickers(); dirInput.click(); },
-  pip: () => E.openPiP(), collapse: () => E.collapse(true), expand: () => E.collapse(false),
+  pip: () => E.openPiP(), collapse: () => E.collapse(true), expand: () => { if (E.pip) E.pip.close(); E.collapse(false); },
   skin: () => { const b = document.querySelector('[data-act=skin]'), r = b ? b.getBoundingClientRect() : { left: 20, bottom: 60 }; openMenu(r.left - 150, r.bottom + 6, [{ label: 'App style', head: true }, ...E.skinList.map(([id, name]) => ({ label: name, icon: 'LayoutTemplate', check: id === E.skinCur, act: () => E.onSkin(id) })), '-', { label: 'Appearance', head: true }, ...[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => ({ label: l, icon: k === 'dark' ? 'Moon' : k === 'light' ? 'Sun' : 'Monitor', check: E.s.mode === k, act: () => E.set('mode', k) }))]); },
   settings: () => E.openSettings(), output: () => { const b = document.activeElement && document.activeElement.getBoundingClientRect ? document.activeElement.getBoundingClientRect() : { left: 40, bottom: 80 }; outputMenu(b.left, b.bottom + 6); },
   like: () => E.like(E.cur), pitch0: () => E.set('pitch', 0), loop: () => E.loopToggle(4), brake: () => E.brake(), filter0: () => E.set('filter', 0), cue1: () => E.hotCue(0), cue2: () => E.hotCue(1), cue3: () => E.hotCue(2), cue4: () => E.hotCue(3), cueclear: () => E.clearCues(),
@@ -1508,6 +1508,7 @@ const LIVE = {
 function refresh(root) {
   if (root && root.isConnected === false) { binds.delete(root); return; }
   $$('[data-bind]', root).forEach(el => { const f = TEXT[el.dataset.bind]; if (f) { const v = tr(f(deckOf(el))); if (el.textContent !== v) el.textContent = v; } });
+  $$('img[data-glow]', root).forEach(el => { if (E.glowSrc) { if (el.getAttribute('src') !== E.glowSrc) el.src = E.glowSrc; el.hidden = false; } else el.hidden = true; });
   $$('img[data-cover]', root).forEach(el => { const d = deckOf(el), src = d.track ? d.track.cover : (el.dataset.empty || ''); if (src && el.getAttribute('src') !== src) el.src = src; el.classList.toggle('is-empty', !d.track); });
   $$('[data-act]', root).forEach(el => {
     const a = el.dataset.act;
@@ -1697,10 +1698,23 @@ function drawMeter(m) {
   for (let i = 0; i < n; i++) { const k = Math.floor(Math.pow(i / n, 1.7) * m.data.length * 0.7); const v = m.data[k] / 255; x.fillRect(i * bw + 1, H - v * H, bw - 2 * dpr, v * H); }
 }
 
+/* cheap blurred glow: draw the cover at 16x16, the browser upscales it smoothly (no CSS blur filter on big layers) */
+E.glowSrc = '';
+function makeGlow(src) {
+  if (!src) { E.glowSrc = ''; setGlows(); return; }
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.filter = 'saturate(1.5)'; x.drawImage(im, 0, 0, 16, 16); E.glowSrc = c.toDataURL(); } catch (e) { E.glowSrc = src; } setGlows(); };
+  im.onerror = () => { E.glowSrc = ''; setGlows(); }; im.src = src;
+}
+function setGlows() {
+  const docs = [document]; if (E.pip) docs.push(E.pip.document);
+  docs.forEach(d => d.querySelectorAll('img[data-glow]').forEach(el => { if (E.glowSrc) { if (el.getAttribute('src') !== E.glowSrc) el.src = E.glowSrc; el.hidden = false; } else el.hidden = true; }));
+}
+E.setGlows = setGlows;
 /* frame loop */
 let lastT = performance.now(), lastLive = 0;
-function frame(now) {
-  now = now || performance.now();
+function frame() {
+  const now = performance.now(); if (now - lastT < 7) return;
   const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
   spinners.forEach(sp => {
     if (!sp.el.isConnected) return spinners.delete(sp);
@@ -1738,7 +1752,7 @@ function frame(now) {
     });
   }
 }
-function loop(win) { const f = t => { frame(t); win.requestAnimationFrame(f); }; win.requestAnimationFrame(f); }
+function loop(win) { const f = () => { frame(); if (!win.closed) win.requestAnimationFrame(f); }; win.requestAnimationFrame(f); }
 
 /* mini player: Document Picture-in-Picture where supported, floating card otherwise */
 function makeMini(doc) {
@@ -1801,11 +1815,13 @@ E.openPiP = async () => {
       w.document.documentElement.className = document.documentElement.className;
       ['data-theme'].forEach(a => { const v = document.documentElement.getAttribute(a); if (v) w.document.documentElement.setAttribute(a, v); });
       w.document.body.className = 'pl-pip';
+      const gl = w.document.createElement('img'); gl.className = 'pl-pipglow'; gl.dataset.glow = ''; gl.alt = ''; w.document.body.append(gl);
       const m = makeMini(w.document); w.document.body.append(m);
-      E.pip = w; applyTheme(); bindUI(m); loop(w); watchLang(w.document); applyLang(w.document);
+      E.pip = w; setGlows(); applyTheme(); bindUI(m); loop(w); watchLang(w.document); applyLang(w.document);
       m.querySelector('[data-act=expand]').onclick = e => { e.stopPropagation(); w.close(); };
       w.document.addEventListener('keydown', keyHandler);
-      w.addEventListener('pagehide', () => { E.pip = null; E.emit('state'); });
+      w.addEventListener('pagehide', () => { E.pip = null; document.body.classList.remove('pl-collapsed'); E.emit('state'); });
+      document.body.classList.add('pl-collapsed');
       E.emit('state'); return;
     } catch (e) { console.warn('Document PiP unavailable, using floating mini player', e); }
   }
@@ -2047,7 +2063,10 @@ const css = `
 .pl-mp-list span{display:flex;flex-direction:column;min-width:0}
 .pl-mp-list b,.pl-mp-list small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl-mp-list b{font-size:13px;font-weight:550}.pl-mp-list small{font-size:11.5px;color:var(--mute,inherit)}
-.pl-pip .pl-mini-panel{position:fixed;inset:0;top:0;border-radius:0;max-height:none;z-index:5;padding-top:42px}
+.pl-pip .pl-mini .pl-mini-panel{position:fixed!important;inset:0!important;top:0!important;bottom:0!important;left:0!important;right:0!important;width:auto!important;transform:none!important;margin:0!important;border-radius:0;max-height:none!important;z-index:50;padding-top:42px;overflow:auto}
+.pl-pip{background:#0b0b0d;overflow:hidden}
+.pl-pip .pl-pipglow{position:fixed;inset:-10%;width:120%;height:120%;object-fit:cover;opacity:.75;z-index:0;pointer-events:none;image-rendering:auto}
+.pl-pip .pl-mini{position:relative;z-index:1;background:transparent}
 .pl-pip .panel-open .pl-mini-tools{z-index:6;opacity:1}
 .pl-set-body h3{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 0;font-size:13px;font-weight:650;color:var(--ink)}
 .pl-set-body h3 output{font-weight:500;color:var(--mute,inherit);font-size:12.5px}
