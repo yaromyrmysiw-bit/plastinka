@@ -1,10 +1,11 @@
 name: Desktop app
 
 # Builds the Windows installer and the macOS app and attaches them to a GitHub Release.
-# Runs when a tag like v1.0.0 is pushed, or by hand from the Actions tab.
+# Runs whenever the app changes on main, or by hand from the Actions tab.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['index.html', 'engine.js', 'icons/**', 'desktop/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
 permissions:
@@ -36,9 +37,23 @@ jobs:
             desktop/release/*.exe
             desktop/release/*.dmg
           if-no-files-found: error
-      - if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          files: |
-            desktop/release/*.exe
-            desktop/release/*.dmg
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-${{ github.run_number }}
+          name: Plastinka desktop ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            Windows: download Plastinka-Setup-….exe. Mac: download Plastinka-….dmg.
+            First launch shows a warning because the app is not code-signed yet:
+            Windows → More info → Run anyway. Mac → System Settings → Privacy & Security → Open Anyway.
+          files: out/*
