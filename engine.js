@@ -1754,6 +1754,56 @@ function frame() {
 }
 function loop(win) { const f = () => { frame(); if (!win.closed) win.requestAnimationFrame(f); }; win.requestAnimationFrame(f); }
 
+/* desktop app (Electron): the mini player is its own frameless, transparent, always-on-top window */
+const NAT = window.plastinkaNative || null;
+E.native = !!NAT;
+function fitNative(w) {
+  const d = w.document, f = d.querySelector('.pl-float'); if (!f) return;
+  const panel = f.querySelector('.pl-mini-panel'); if (panel) panel.style.top = '';
+  const box = () => { let L = 1e9, T = 1e9, R = 0, B = 0; [f, ...f.querySelectorAll('*')].forEach(el => { if (el.closest('[hidden]') || el.closest('.pl-mini-panel')) return; const r = el.getBoundingClientRect(); if (!r.width || !r.height) return; L = Math.min(L, r.left); T = Math.min(T, r.top); R = Math.max(R, r.right); B = Math.max(B, r.bottom); }); return { L, T, R, B }; };
+  let b = box(); const fr = f.getBoundingClientRect();
+  f.style.left = (fr.left + 12 - b.L) + 'px'; f.style.top = (fr.top + 12 - b.T) + 'px'; b = box();
+  if (panel && !panel.hidden) { const mr = f.querySelector('.pl-mini').getBoundingClientRect(); panel.style.top = (b.B - mr.top + 10) + 'px'; const pr = panel.getBoundingClientRect(); b.R = Math.max(b.R, pr.right); b.B = Math.max(b.B, pr.bottom); }
+  try { w.resizeTo(Math.ceil(b.R + 12), Math.ceil(b.B + 12)); } catch (e) {}
+}
+function openNativeMini() {
+  const t = E.s.miniType || 'bar', w0 = miniW(t);
+  const W = w0 + 60, H = t === 'bar' ? MINI.bar.h + 90 : t === 'vinyl' ? w0 + 120 : Math.round(w0 * 1.45) + 80;
+  const x = Math.max(0, screen.availWidth - W - 40), y = Math.max(0, screen.availHeight - H - 40);
+  const w = window.open('about:blank', 'plmini', `width=${W},height=${H},left=${x},top=${y}`);
+  if (!w) return null;
+  w._native = true;
+  const doc = w.document;
+  doc.open(); doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Plastinka mini</title></head><body></body></html>'); doc.close();
+  [...document.styleSheets].forEach(ss => {
+    try { const st = doc.createElement('style'); st.textContent = [...ss.cssRules].map(r => r.cssText).join('\n'); doc.head.append(st); }
+    catch (e) { if (ss.href) { const l = doc.createElement('link'); l.rel = 'stylesheet'; l.href = ss.href; doc.head.append(l); } }
+  });
+  doc.documentElement.className = document.documentElement.className + ' pl-nat';
+  ['data-theme', 'data-mode', 'dir', 'lang'].forEach(a => { const v = document.documentElement.getAttribute(a); if (v) doc.documentElement.setAttribute(a, v); });
+  doc.body.className = 'pl-native';
+  const f = doc.createElement('div'); f.className = 'pl-float'; const m = makeMini(doc); f.append(m); doc.body.append(f);
+  f.style.width = w0 + 'px';
+  E.pip = w; applyTheme(); bindUI(m); loop(w); watchLang(doc); applyLang(doc);
+  m.querySelector('[data-act=expand]').onclick = e => { e.stopPropagation(); w.close(); };
+  doc.addEventListener('keydown', keyHandler);
+  /* resize from both sides with the round handles; move with the grip (drag region handled by the OS) */
+  let rz = null;
+  f.addEventListener('pointerdown', e => { const h = e.target.closest('.pl-rz'); if (!h) return; e.preventDefault(); f.setPointerCapture(e.pointerId); rz = { x: e.screenX, w: f.offsetWidth, left: h.classList.contains('l') }; f.classList.add('is-drag'); });
+  f.addEventListener('pointermove', e => { if (!rz) return; const t = E.s.miniType || 'bar', dx = (e.screenX - rz.x) * (rz.left ? -1 : 1); f.style.width = clamp(rz.w + dx, MINI[t].min, MINI[t].max) + 'px'; fitNative(w); });
+  const end = () => { if (!rz) return; rz = null; f.classList.remove('is-drag'); E.s.miniW = E.s.miniW || {}; E.s.miniW[E.s.miniType || 'bar'] = f.offsetWidth; save(); };
+  f.addEventListener('pointerup', end); f.addEventListener('pointercancel', end);
+  new w.ResizeObserver(() => fitNative(w)).observe(m);
+  requestAnimationFrame(() => fitNative(w)); setTimeout(() => fitNative(w), 300);
+  w.addEventListener('pagehide', () => { if (E.pip === w) E.pip = null; document.body.classList.remove('pl-collapsed'); try { NAT.miniClosed(); } catch (e) {} E.emit('state'); });
+  addEventListener('beforeunload', () => { try { w.close(); } catch (e) {} });
+  document.body.classList.add('pl-collapsed');
+  try { NAT.miniOpened(); } catch (e) {}
+  E.emit('state');
+  return w;
+}
+if (NAT && NAT.onOpenFiles) NAT.onOpenFiles(list => { const fs = list.map(x => new File([x.data], x.name, { type: x.type || '' })); E.addFiles(fs); });
+
 /* mini player: Document Picture-in-Picture where supported, floating card otherwise */
 function makeMini(doc) {
   const m = doc.createElement('div'); m.className = 'pl-mini'; m.dataset.type = E.s.miniType || 'bar';
@@ -1782,7 +1832,7 @@ function makeMini(doc) {
   const panel = m.querySelector('.pl-mini-panel'), list = m.querySelector('.pl-mp-list');
   const drawList = () => { if (!list.isConnected && m.isConnected === false) return; list.innerHTML = E.tracks.map((t, i) => `<li><button data-mi="${i}" class="${i === E.curIdx ? 'on' : ''}"><img src="${esc(t.cover)}" alt=""><span><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span></button></li>`).join(''); };
   list.addEventListener('click', e => { const b = e.target.closest('[data-mi]'); if (b) { e.stopPropagation(); E.play(+b.dataset.mi); } });
-  m.querySelector('[data-minipanel]').addEventListener('click', e => { e.stopPropagation(); panel.hidden = !panel.hidden; m.classList.toggle('panel-open', !panel.hidden); e.currentTarget.setAttribute('aria-pressed', !panel.hidden); const wr = m.getBoundingClientRect(), vh = m.ownerDocument.defaultView.innerHeight; const below = vh - wr.bottom > 360, above = wr.top > 360; m.classList.toggle('panel-up', !below && above); m.classList.toggle('panel-left', !below && !above && wr.left > 320); if (!panel.hidden) drawList(); if (E.pip && m.ownerDocument === E.pip.document) { try { E.pip.resizeBy(0, panel.hidden ? -260 : 260); } catch (er) {} } });
+  m.querySelector('[data-minipanel]').addEventListener('click', e => { e.stopPropagation(); panel.hidden = !panel.hidden; m.classList.toggle('panel-open', !panel.hidden); e.currentTarget.setAttribute('aria-pressed', !panel.hidden); const wr = m.getBoundingClientRect(), vh = m.ownerDocument.defaultView.innerHeight; const below = vh - wr.bottom > 360, above = wr.top > 360; m.classList.toggle('panel-up', !below && above); m.classList.toggle('panel-left', !below && !above && wr.left > 320); if (!panel.hidden) drawList(); if (E.pip && E.pip._native && m.ownerDocument === E.pip.document) { m.classList.remove('panel-up', 'panel-left'); fitNative(E.pip); } else if (E.pip && m.ownerDocument === E.pip.document) { try { E.pip.resizeBy(0, panel.hidden ? -260 : 260); } catch (er) {} } });
   E.on('list', drawList); E.on('track', drawList);
   return m;
 }
@@ -1791,7 +1841,8 @@ const miniW = t => clamp((E.s.miniW || {})[t] || MINI[t].w, MINI[t].min, MINI[t]
 E.setMini = type => {
   E.s.miniType = type; save();
   document.querySelectorAll('.pl-mini').forEach(m => m.dataset.type = type);
-  if (E.pip) { E.pip.document.querySelector('.pl-mini').dataset.type = type; try { const w = miniW(type); E.pip.resizeTo(w, type === 'bar' ? MINI.bar.h + 30 : type === 'vinyl' ? w + 30 : Math.round(w * 1.45)); } catch (e) {} }
+  if (E.pip && E.pip._native) { const f = E.pip.document.querySelector('.pl-float'); f.querySelector('.pl-mini').dataset.type = type; f.style.width = miniW(type) + 'px'; fitNative(E.pip); }
+  else if (E.pip) { E.pip.document.querySelector('.pl-mini').dataset.type = type; try { const w = miniW(type); E.pip.resizeTo(w, type === 'bar' ? MINI.bar.h + 30 : type === 'vinyl' ? w + 30 : Math.round(w * 1.45)); } catch (e) {} }
   if (E.floating) sizeFloat();
   E.emit('state');
 };
@@ -1804,6 +1855,7 @@ function sizeFloat() {
 E.openPiP = async () => {
   if (E.pip) { E.pip.close(); return; }
   if (E.floating) { E.collapse(false); return; }
+  if (NAT) { const w = openNativeMini(); if (w) return; }
   if ('documentPictureInPicture' in window) {
     try {
       const t = E.s.miniType || 'bar', w0 = miniW(t);
@@ -2065,6 +2117,11 @@ const css = `
 .pl-mp-list b{font-size:13px;font-weight:550}.pl-mp-list small{font-size:11.5px;color:var(--mute,inherit)}
 .pl-pip .pl-mini .pl-mini-panel{position:fixed!important;inset:0!important;top:0!important;bottom:0!important;left:0!important;right:0!important;width:auto!important;transform:none!important;margin:0!important;border-radius:0;max-height:none!important;z-index:50;padding-top:42px;overflow:auto}
 .pl-pip{background:#0b0b0d;overflow:hidden}
+html.pl-nat,html.pl-nat body.pl-native{background:transparent!important;overflow:hidden;margin:0;min-height:0;height:100%}
+.pl-native .pl-float{position:absolute;left:12px;top:12px;animation:none;cursor:default}
+.pl-native .pl-gripbar{-webkit-app-region:drag;cursor:move}
+.pl-native .pl-mini button,.pl-native .pl-mini input,.pl-native .pl-rz,.pl-native .pl-mini-panel{-webkit-app-region:no-drag}
+.pl-native .pl-mini .pl-mini-panel{position:absolute!important;bottom:auto!important;left:0!important;right:auto!important;transform:none!important;width:300px!important;max-height:340px;overflow:auto}
 .pl-pip .pl-pipglow{position:fixed;inset:-10%;width:120%;height:120%;object-fit:cover;opacity:.75;z-index:0;pointer-events:none;image-rendering:auto}
 .pl-pip .pl-mini{position:relative;z-index:1;background:transparent}
 .pl-pip .panel-open .pl-mini-tools{z-index:6;opacity:1}

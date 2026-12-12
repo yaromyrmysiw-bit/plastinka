@@ -20,3 +20,15 @@ On Android: menu → *Add to Home screen*. On iPhone/iPad (Safari): Share → *A
 - Mini player on top of other windows (Chrome / Edge), resizable.
 
 Demo tracks are generated in the browser and are free of rights.
+
+## Desktop app (Windows / Mac)
+
+Download the installer from **[Releases](https://github.com/yaromyrmysiw-bit/plastinka/releases/latest)**:
+`Plastinka-Setup-….exe` for Windows, `Plastinka-….dmg` for Mac.
+
+The desktop app has a real floating mini player: just the spinning record on your desktop,
+no window frame, always on top. The big window minimizes while the mini player is open.
+
+The app is not code-signed yet, so the first launch shows a warning:
+- **Windows:** "Windows protected your PC" → *More info* → *Run anyway*.
+- **Mac:** open the app once, then *System Settings → Privacy & Security → Open Anyway*.
