@@ -2188,9 +2188,10 @@ const css = `
 .pl-native .pl-gripbar{display:none!important}
 .pl-native .pl-mini-v,.pl-native .pl-mini-v *{cursor:grab!important}
 .pl-native .is-drag .pl-mini-v,.pl-native .is-drag .pl-mini-v *{cursor:grabbing!important}
-.pl-native .pl-mini[data-type=vinyl] .pl-mini-tools{top:-8px!important;bottom:auto!important;opacity:0;transition:opacity .15s}
+.pl-native .pl-mini[data-type=vinyl] .pl-mini-tools{top:auto!important;bottom:-10px!important;opacity:0;transition:opacity .15s}
 .pl-native .pl-float:hover .pl-mini[data-type=vinyl] .pl-mini-tools,.pl-native .pl-mini.panel-open .pl-mini-tools{opacity:1}
-.pl-native .pl-mini[data-type=vinyl] .pl-rz.r,.pl-native .pl-mini[data-type=vinyl] .pl-rz.l{top:4%!important;bottom:auto!important}
+.pl-native .pl-mini[data-type=vinyl] .pl-rz.r,.pl-native .pl-mini[data-type=vinyl] .pl-rz.l{top:2%!important;bottom:auto!important;width:22px;height:22px;border-radius:50%}
+.pl-native .pl-mini[data-type=vinyl] .pl-rz.r{cursor:nesw-resize}.pl-native .pl-mini[data-type=vinyl] .pl-rz.l{cursor:nwse-resize}
 .pl-native .pl-mini:not([data-type=vinyl]) .pl-rz{top:-4px!important;bottom:auto!important}
 .pl-native .pl-mini .pl-mini-panel output:empty{display:none}
 .pl-nat-only{display:none!important}.pl-native .pl-nat-only{display:inline-grid!important}

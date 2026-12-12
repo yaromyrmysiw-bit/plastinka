@@ -22,6 +22,18 @@ function sendFiles(paths) {
 }
 
 // keep a window fully on a connected screen (monitor unplugged, resolution or scaling changed)
+// log file + recovery: if a part of the app crashes, write why and bring it back instead of closing
+const LOG = path.join(app.getPath('userData'), 'plastinka.log');
+function log(...a) { try { fs.appendFileSync(LOG, new Date().toISOString() + ' ' + a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ') + '\n'); } catch (e) {} }
+process.on('uncaughtException', e => log('main error', String(e && e.stack || e)));
+process.on('unhandledRejection', e => log('main rejection', String(e && e.stack || e)));
+app.on('child-process-gone', (e, d) => log('child process gone', d));
+app.on('render-process-gone', (e, wc, d) => {
+  log('renderer gone', d);
+  if (d.reason === 'clean-exit') return;
+  if (win && !win.isDestroyed() && wc === win.webContents) setTimeout(() => { if (win && !win.isDestroyed()) win.reload(); }, 500);
+});
+app.on('ready', () => log('start', app.getVersion(), 'build', BUILD, process.platform, require('os').release()));
 function onScreen(w) {
   if (!w || w.isDestroyed()) return;
   const b = w.getBounds(), wa = screen.getDisplayMatching(b).workArea;
@@ -81,7 +93,7 @@ function create() {
           frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, thickFrame: false,
           alwaysOnTop: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
           // never steals focus from a game or another program; stays out of Alt+Tab and the taskbar
-          focusable: false, skipTaskbar: true, title: 'Plastinka mini',
+          skipTaskbar: true, show: false, title: 'Plastinka mini',
           webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, backgroundThrottling: false }
         }
       };
@@ -91,16 +103,23 @@ function create() {
   });
   win.webContents.on('did-create-window', child => {
     mini = child;
-    child.setAlwaysOnTop(true, 'screen-saver');
+    const top = () => { if (!child.isDestroyed()) child.setAlwaysOnTop(true, 'screen-saver', 1); };
+    top();
     child.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    child.showInactive(); // appear without taking focus from the game / current program
+    // other "always on top" programs or games can knock us down: put the flag back whenever it changes
+    child.on('always-on-top-changed', (e, on) => { if (!on) setTimeout(top, 50); });
+    child.on('blur', top); child.on('show', top);
     child.setIgnoreMouseEvents(true, { forward: true });
     setTimeout(() => onScreen(child), 400);
     // full-screen games and Alt+Tab can push other windows down: keep putting the mini player back on top
-    const keep = setInterval(() => { if (child.isDestroyed()) return; child.setAlwaysOnTop(true, 'screen-saver'); child.moveTop(); }, 1500);
+    const keep = setInterval(() => { if (child.isDestroyed()) return; if (!child.isAlwaysOnTop()) top(); }, 2000);
     child.on('closed', () => { clearInterval(keep); mini = null; });
   });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } });
-  win.on('closed', () => { win = null; if (mini) mini.close(); });
+  win.on('closed', () => { log('main window closed'); win = null; if (mini) mini.close(); });
+  win.webContents.on('unresponsive', () => log('main window unresponsive'));
+  win.webContents.on('console-message', (e, level, msg) => { if (level >= 3) log('page error', msg); });
 }
 
 ipcMain.on('mini-opened', () => { if (win && !win.isVisible()) makeTray(); });
@@ -117,6 +136,7 @@ ipcMain.on('mini-drag', (e, on) => {
     const c = screen.getCursorScreenPoint(); const b = mini.getBounds();
     mini.setBounds({ x: b0.x + c.x - c0.x, y: b0.y + c.y - c0.y, width: b.width, height: b.height });
   }, 8) };
+  drag.cap = setTimeout(() => { if (drag) { clearInterval(drag.t); drag = null; } }, 20000);
 });
 ipcMain.on('mini-move', (e, x, y) => { if (mini && !mini.isDestroyed()) { const b = mini.getBounds(); mini.setBounds({ x: Math.round(x), y: Math.round(y), width: b.width, height: b.height }); } });
 // shortcuts that work everywhere (games, other programs, the mini player)
@@ -128,12 +148,12 @@ ipcMain.on('global-keys', (e, list) => {
 });
 ipcMain.on('playing', (e, v) => { playing = !!v; });
 ipcMain.on('mini-drag-end', () => { if (mini) onScreen(mini); });
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => { if (app.isReady()) globalShortcut.unregisterAll(); });
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!app.requestSingleInstanceLock()) { app.exit(0); }
 else {
   app.on('second-instance', (e, argv) => { showMain(); sendFiles(filesFrom(argv)); });
-  app.on('before-quit', () => { quitting = true; });
+  app.on('before-quit', () => { quitting = true; log('quit'); });
   app.on('open-file', (e, p) => { e.preventDefault(); sendFiles([p]); }); // macOS
   app.whenReady().then(() => {
     create(); pending.push(...filesFrom(process.argv));
