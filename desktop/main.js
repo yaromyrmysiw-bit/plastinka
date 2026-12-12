@@ -2,7 +2,7 @@
 // The player itself is the same web app (../index.html + ../engine.js, copied into ./app at build time).
 // The desktop shell adds what a browser can't: a frameless, transparent, always-on-top mini player,
 // global shortcuts that work in games, and "Open with Plastinka" for audio files.
-const { app, BrowserWindow, ipcMain, shell, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, globalShortcut, screen, Tray, Menu, nativeImage, Notification, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -10,7 +10,8 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 const AUDIO = /\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|webm|weba|aif|aiff|mp4)$/i;
 const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm', weba: 'audio/webm', aif: 'audio/aiff', aiff: 'audio/aiff', mp4: 'audio/mp4' };
-let win = null, mini = null, pending = [];
+let win = null, mini = null, pending = [], tray = null, quitting = false, playing = false;
+const BUILD = (() => { try { return require('./build.json').n | 0; } catch (e) { return 0; } })();
 
 function filesFrom(argv) { return argv.slice(1).filter(a => AUDIO.test(a) && fs.existsSync(a)); }
 function sendFiles(paths) {
@@ -20,6 +21,46 @@ function sendFiles(paths) {
   win.webContents.send('open-files', list);
 }
 
+// keep a window fully on a connected screen (monitor unplugged, resolution or scaling changed)
+function onScreen(w) {
+  if (!w || w.isDestroyed()) return;
+  const b = w.getBounds(), wa = screen.getDisplayMatching(b).workArea;
+  const x = Math.min(Math.max(b.x, wa.x), wa.x + wa.width - Math.min(b.width, wa.width));
+  const y = Math.min(Math.max(b.y, wa.y), wa.y + wa.height - Math.min(b.height, wa.height));
+  if (x !== b.x || y !== b.y) w.setBounds({ x, y, width: b.width, height: b.height });
+}
+function showMain() { if (!win) return create(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function send(ch, ...a) { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); }
+function makeTray() {
+  if (tray) return;
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'app', 'icons', 'favicon-32.png')));
+  tray.setToolTip('Plastinka');
+  const menu = () => Menu.buildFromTemplate([
+    { label: 'Open Plastinka', click: showMain },
+    { label: playing ? 'Pause' : 'Play', click: () => send('global-key', 'play') },
+    { label: 'Next track', click: () => send('global-key', 'next') },
+    { label: 'Previous track', click: () => send('global-key', 'prev') },
+    { label: 'Mini player', click: () => send('global-key', 'mini') },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { quitting = true; app.quit(); } }
+  ]);
+  tray.on('click', showMain);
+  tray.on('right-click', () => tray.popUpContextMenu(menu()));
+  tray.setContextMenu(process.platform === 'darwin' ? menu() : null);
+}
+function checkUpdate() {
+  if (!BUILD) return;
+  const req = net.request({ url: 'https://api.github.com/repos/yaromyrmysiw-bit/plastinka/releases/latest', headers: { 'User-Agent': 'Plastinka-desktop' } });
+  let body = '';
+  req.on('response', r => { r.on('data', c => body += c); r.on('end', () => {
+    try { const j = JSON.parse(body), n = +String(j.tag_name || '').replace(/\D/g, ''); if (n > BUILD) {
+      send('update', j.html_url);
+      if (Notification.isSupported()) { const no = new Notification({ title: 'Plastinka', body: 'A new version is available. Click to download.' }); no.on('click', () => shell.openExternal(j.html_url)); no.show(); }
+    } } catch (e) {}
+  }); });
+  req.on('error', () => {}); req.end();
+}
+
 function create() {
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 380, minHeight: 520,
@@ -27,6 +68,8 @@ function create() {
     icon: path.join(__dirname, 'app', 'icons', 'icon-512.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, backgroundThrottling: false }
   });
+  // closing the window while music plays or the mini player is open keeps Plastinka running in the tray
+  win.on('close', e => { if (quitting) return; if (playing || mini) { e.preventDefault(); win.hide(); makeTray(); if (!app._trayHint && Notification.isSupported()) { app._trayHint = 1; new Notification({ title: 'Plastinka keeps playing', body: 'It is in the tray (next to the clock). Right-click the icon to quit.' }).show(); } } });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.on('did-finish-load', () => { const p = pending; pending = []; sendFiles(p); });
 
@@ -51,6 +94,7 @@ function create() {
     child.setAlwaysOnTop(true, 'screen-saver');
     child.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     child.setIgnoreMouseEvents(true, { forward: true });
+    setTimeout(() => onScreen(child), 400);
     // full-screen games and Alt+Tab can push other windows down: keep putting the mini player back on top
     const keep = setInterval(() => { if (child.isDestroyed()) return; child.setAlwaysOnTop(true, 'screen-saver'); child.moveTop(); }, 1500);
     child.on('closed', () => { clearInterval(keep); mini = null; });
@@ -59,22 +103,44 @@ function create() {
   win.on('closed', () => { win = null; if (mini) mini.close(); });
 }
 
-ipcMain.on('mini-opened', () => {});
+ipcMain.on('mini-opened', () => { if (win && !win.isVisible()) makeTray(); });
 ipcMain.on('mini-closed', () => {});
 ipcMain.on('mini-ignore', (e, ignore, forward) => { if (mini && !mini.isDestroyed()) mini.setIgnoreMouseEvents(!!ignore, ignore ? { forward: !!forward } : undefined); });
+// dragging the mini player: follow the real cursor position (robust on any DPI / multi-monitor)
+let drag = null;
+ipcMain.on('mini-drag', (e, on) => {
+  if (drag) { clearInterval(drag.t); drag = null; if (mini && !mini.isDestroyed()) onScreen(mini); }
+  if (!on || !mini || mini.isDestroyed()) return;
+  const c0 = screen.getCursorScreenPoint(), b0 = mini.getBounds();
+  drag = { t: setInterval(() => {
+    if (!mini || mini.isDestroyed()) { clearInterval(drag.t); drag = null; return; }
+    const c = screen.getCursorScreenPoint(); const b = mini.getBounds();
+    mini.setBounds({ x: b0.x + c.x - c0.x, y: b0.y + c.y - c0.y, width: b.width, height: b.height });
+  }, 8) };
+});
 ipcMain.on('mini-move', (e, x, y) => { if (mini && !mini.isDestroyed()) { const b = mini.getBounds(); mini.setBounds({ x: Math.round(x), y: Math.round(y), width: b.width, height: b.height }); } });
 // shortcuts that work everywhere (games, other programs, the mini player)
 ipcMain.on('global-keys', (e, list) => {
   globalShortcut.unregisterAll();
-  (list || []).forEach(([id, acc]) => { try { globalShortcut.register(acc, () => { if (win && !win.isDestroyed()) win.webContents.send('global-key', id); }); } catch (er) {} });
+  const failed = [];
+  (list || []).forEach(([id, acc]) => { let ok = false; try { ok = globalShortcut.register(acc, () => send('global-key', id)); } catch (er) {} if (!ok) failed.push(acc); });
+  if (failed.length) send('global-keys-failed', failed); // another program already uses them
 });
+ipcMain.on('playing', (e, v) => { playing = !!v; });
+ipcMain.on('mini-drag-end', () => { if (mini) onScreen(mini); });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', (e, argv) => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } sendFiles(filesFrom(argv)); });
+  app.on('second-instance', (e, argv) => { showMain(); sendFiles(filesFrom(argv)); });
+  app.on('before-quit', () => { quitting = true; });
   app.on('open-file', (e, p) => { e.preventDefault(); sendFiles([p]); }); // macOS
-  app.whenReady().then(() => { create(); pending.push(...filesFrom(process.argv)); });
+  app.whenReady().then(() => {
+    create(); pending.push(...filesFrom(process.argv));
+    const fix = () => { onScreen(win); onScreen(mini); };
+    screen.on('display-removed', fix); screen.on('display-metrics-changed', fix);
+    setTimeout(checkUpdate, 8000);
+  });
   app.on('window-all-closed', () => app.quit());
-  app.on('activate', () => { if (!win) create(); });
+  app.on('activate', showMain);
 }

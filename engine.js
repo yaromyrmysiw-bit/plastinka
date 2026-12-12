@@ -1169,7 +1169,7 @@ const L = {
 'Shuffle (S)':['Перемешать (S)','Перемішати (S)','عشوائي (S)'],'Previous (Shift + ←)':['Предыдущий (Shift + ←)','Попередній (Shift + ←)','السابق (Shift + ←)'],'Play / Pause (Space)':['Играть / пауза (пробел)','Грати / пауза (пробіл)','تشغيل / إيقاف (مسافة)'],'Next (Shift + →)':['Следующий (Shift + →)','Наступний (Shift + →)','التالي (Shift + →)'],'Repeat (R)':['Повтор (R)','Повтор (R)','تكرار (R)'],'Mute (M)':['Без звука (M)','Без звуку (M)','كتم (M)'],'Volume':['Громкость','Гучність','مستوى الصوت'],
 'Import music files (or drag files and folders in)':['Импорт музыки (или перетащите файлы и папки)','Імпорт музики (або перетягніть файли й теки)','استيراد الموسيقى (أو اسحب الملفات والمجلدات)'],'Import a whole folder (albums)':['Импорт папки (альбомы)','Імпорт теки (альбоми)','استيراد مجلد كامل (ألبومات)'],'Import a folder':['Импорт папки','Імпорт теки','استيراد مجلد'],'App style and appearance':['Стиль и оформление','Стиль і оформлення','النمط والمظهر'],'Settings':['Настройки','Налаштування','الإعدادات'],'Mini player on top (P)':['Мини-плеер поверх окон (P)','Мініплеєр поверх вікон (P)','مشغل مصغر في الأعلى (P)'],'Mini player':['Мини-плеер','Мініплеєр','المشغل المصغر'],
 'Waveform, click to seek':['Дорожка, нажмите для перемотки','Доріжка, натисніть для перемотки','الموجة، اضغط للانتقال'],'Drag the record to scrub':['Крутите пластинку для перемотки','Крутіть платівку для перемотки','أدر الأسطوانة للتنقل'],'Add to Liked Songs (L)':['В любимые (L)','До улюблених (L)','إضافة إلى المفضلة (L)'],'Remove from Liked Songs (L)':['Убрать из любимых (L)','Прибрати з улюблених (L)','إزالة من المفضلة (L)'],
-'Remove':['Удалить','Видалити','حذف'],'Close':['Закрыть','Закрити','إغلاق'],'Bar':['Полоска','Смужка','شريط'],'Card':['Карточка','Картка','بطاقة'],'Record only':['Только пластинка','Лише платівка','الأسطوانة فقط'],'Like':['Нравится','Подобається','إعجاب'],'Back to full player':['К полному плееру','До повного плеєра','العودة إلى المشغل الكامل'],'Global shortcuts':['Глобальные сочетания клавиш','Глобальні сполучення клавіш','اختصارات عامة'],'Work everywhere: in games, in other programs and in the mini player.':['Работают везде: в играх, других программах и в мини-плеере.','Працюють усюди: в іграх, інших програмах і в міні-плеєрі.','تعمل في كل مكان: في الألعاب والبرامج الأخرى والمشغل المصغر.'],'Lock mini player (clicks pass through)':['Заблокировать мини-плеер (клики проходят насквозь)','Заблокувати міні-плеєр (кліки проходять наскрізь)','قفل المشغل المصغر (النقرات تمر عبره)'],'Open / close mini player':['Открыть / закрыть мини-плеер','Відкрити / закрити міні-плеєр','فتح / إغلاق المشغل المصغر'],'Lock: clicks pass through (Ctrl+Alt+K unlocks)':['Замок: клики проходят насквозь (Ctrl+Alt+K — снять)','Замок: кліки проходять наскрізь (Ctrl+Alt+K — зняти)','قفل: النقرات تمر عبره (Ctrl+Alt+K لإلغاء القفل)'],'Mini player locked: clicks pass through':['Мини-плеер заблокирован: клики проходят насквозь','Міні-плеєр заблоковано: кліки проходять наскрізь','تم قفل المشغل المصغر: النقرات تمر عبره'],'Mini player unlocked':['Мини-плеер разблокирован','Міні-плеєр розблоковано','تم إلغاء قفل المشغل المصغر'],'Pitch, reverb and tracks':['Тон, реверб и треки','Тон, реверб і треки','الطبقة والصدى والمقاطع'],'Drag to move':['Перетащите, чтобы сдвинуть','Перетягніть, щоб посунути','اسحب للتحريك'],
+'Remove':['Удалить','Видалити','حذف'],'Close':['Закрыть','Закрити','إغلاق'],'Bar':['Полоска','Смужка','شريط'],'Card':['Карточка','Картка','بطاقة'],'Record only':['Только пластинка','Лише платівка','الأسطوانة فقط'],'Like':['Нравится','Подобається','إعجاب'],'Back to full player':['К полному плееру','До повного плеєра','العودة إلى المشغل الكامل'],'Global shortcuts':['Глобальные сочетания клавиш','Глобальні сполучення клавіш','اختصارات عامة'],'Work everywhere: in games, in other programs and in the mini player.':['Работают везде: в играх, других программах и в мини-плеере.','Працюють усюди: в іграх, інших програмах і в міні-плеєрі.','تعمل في كل مكان: في الألعاب والبرامج الأخرى والمشغل المصغر.'],'Lock mini player (clicks pass through)':['Заблокировать мини-плеер (клики проходят насквозь)','Заблокувати міні-плеєр (кліки проходять наскрізь)','قفل المشغل المصغر (النقرات تمر عبره)'],'Open / close mini player':['Открыть / закрыть мини-плеер','Відкрити / закрити міні-плеєр','فتح / إغلاق المشغل المصغر'],'Lock: clicks pass through (Ctrl+Alt+K unlocks)':['Замок: клики проходят насквозь (Ctrl+Alt+K — снять)','Замок: кліки проходять наскрізь (Ctrl+Alt+K — зняти)','قفل: النقرات تمر عبره (Ctrl+Alt+K لإلغاء القفل)'],'Mini player locked: clicks pass through':['Мини-плеер заблокирован: клики проходят насквозь','Міні-плеєр заблоковано: кліки проходять наскрізь','تم قفل المشغل المصغر: النقرات تمر عبره'],'Mini player unlocked':['Мини-плеер разблокирован','Міні-плеєр розблоковано','تم إلغاء قفل المشغل المصغر'],'These shortcuts are used by another program':['Эти сочетания уже заняты другой программой','Ці сполучення вже зайняті іншою програмою','هذه الاختصارات مستخدمة من برنامج آخر'],'A new version of Plastinka is available':['Доступна новая версия Plastinka','Доступна нова версія Plastinka','يتوفر إصدار جديد من Plastinka'],'Download':['Скачать','Завантажити','تنزيل'],'Position':['Позиция','Позиція','الموضع'],'Pitch, reverb and tracks':['Тон, реверб и треки','Тон, реверб і треки','الطبقة والصدى والمقاطع'],'Drag to move':['Перетащите, чтобы сдвинуть','Перетягніть, щоб посунути','اسحب للتحريك'],
 'Previous':['Предыдущий','Попередній','السابق'],'Next':['Следующий','Наступний','التالي'],'Shuffle':['Перемешать','Перемішати','عشوائي'],'Repeat':['Повтор','Повтор','تكرار'],'Mute':['Без звука','Без звуку','كتم'],'Double-click to reset':['Двойной клик — сброс','Подвійний клік — скинути','انقر مرتين لإعادة الضبط'],'Scroll left':['Влево','Ліворуч','يسار'],'Scroll right':['Вправо','Праворуч','يمين'],'Close mixer':['Закрыть микшер','Закрити мікшер','إغلاق المازج'],'Lift to pause':['Поднять — пауза','Підняти — пауза','ارفع للإيقاف'],
 'Library views':['Разделы библиотеки','Розділи бібліотеки','أقسام المكتبة'],'Search tracks':['Поиск треков','Пошук треків','البحث في المقاطع'],'Sort':['Сортировка','Сортування','ترتيب'],'Playlist name':['Название плейлиста','Назва плейлиста','اسم القائمة'],'Delete playlist':['Удалить плейлист','Видалити плейлист','حذف القائمة'],'All albums':['Все альбомы','Усі альбоми','كل الألبومات'],
 'Added to Liked Songs':['Добавлено в любимые','Додано до улюблених','أضيفت إلى المفضلة'],'Removed from Liked Songs':['Убрано из любимых','Прибрано з улюблених','أزيلت من المفضلة'],'Plays next':['Сыграет следующим','Заграє наступним','سيُشغَّل تاليًا'],'Added to queue':['Добавлено в очередь','Додано в чергу','أضيف إلى الانتظار'],'Added 1 track':['Добавлен 1 трек','Додано 1 трек','أضيف مقطع واحد'],'Already in your library':['Уже в библиотеке','Вже в бібліотеці','موجود في مكتبتك'],
@@ -1754,6 +1754,15 @@ function frame() {
 }
 function loop(win) { const f = () => { frame(); if (!win.closed) win.requestAnimationFrame(f); }; win.requestAnimationFrame(f); }
 
+function closeMiniPanels(except) {
+  const docs = [document]; if (E.pip) docs.push(E.pip.document);
+  docs.forEach(d => d.querySelectorAll('.pl-mini').forEach(m => { const pn = m.querySelector('.pl-mini-panel'); if (!pn || pn.hidden || m === except) return; pn.hidden = true; m.classList.remove('panel-open'); const b = m.querySelector('[data-minipanel]'); b && b.setAttribute('aria-pressed', false); if (E.pip && E.pip._native && d === E.pip.document) fitNative(E.pip); }));
+}
+function outsideCloser(doc) {
+  if (doc._plOut) return; doc._plOut = 1;
+  doc.addEventListener('pointerdown', e => { const m = e.target.closest && e.target.closest('.pl-mini'); if (m && (e.target.closest('.pl-mini-panel') || e.target.closest('[data-minipanel]'))) return; closeMiniPanels(); }, true);
+}
+outsideCloser(document);
 /* desktop app (Electron): the mini player is its own frameless, transparent, always-on-top window */
 const NAT = window.plastinkaNative || null;
 E.native = !!NAT;
@@ -1793,6 +1802,7 @@ function openNativeMini() {
   const solid = (x, y) => {
     if (E.s.miniLock) return false;
     if (rz || mv) return true;
+    const pn = f.querySelector('.pl-mini-panel'); if (pn && !pn.hidden) return true;
     const el = doc.elementFromPoint(x, y); if (!el || el === doc.body || el === doc.documentElement || el === f) return false;
     if (el.closest('button,input,label,.pl-gripbar,.pl-rz,.pl-mini-panel')) return true;
     const mm = f.querySelector('.pl-mini');
@@ -1805,11 +1815,12 @@ function openNativeMini() {
   doc.addEventListener('mouseleave', () => { if (!rz && !mv) setIgn(true); });
   setIgn(true);
   f.addEventListener('pointerdown', e => {
-    if (!e.target.closest('.pl-gripbar')) return;
-    e.preventDefault(); f.setPointerCapture(e.pointerId); mv = { sx: e.screenX, sy: e.screenY, wx: w.screenX, wy: w.screenY }; f.classList.add('is-drag');
-  });
-  f.addEventListener('pointermove', e => { if (!mv) return; const x = Math.round(mv.wx + e.screenX - mv.sx), y = Math.round(mv.wy + e.screenY - mv.sy); try { NAT.miniMove(x, y); } catch (er) { w.moveTo(x, y); } });
-  const endMv = () => { if (!mv) return; mv = null; f.classList.remove('is-drag'); E.s.miniPos = { x: w.screenX, y: w.screenY }; save(); };
+    if (e.button !== 0 || e.target.closest('button,input,.pl-rz,.pl-mini-panel,.pl-mini-tools')) return;
+    if (!e.target.closest('.pl-gripbar,.pl-mini-v,.pl-mini-meta') && !(E.s.miniType === 'bar' && e.target.closest('.pl-mini'))) return;
+    e.preventDefault(); e.stopPropagation(); f.setPointerCapture(e.pointerId); mv = { sx: e.screenX, sy: e.screenY, wx: w.screenX, wy: w.screenY, nat: !!NAT.miniDrag }; f.classList.add('is-drag'); if (mv.nat) NAT.miniDrag(true);
+  }, true);
+  f.addEventListener('pointermove', e => { if (!mv) return; e.stopPropagation(); if (mv.nat) return; const x = Math.round(mv.wx + e.screenX - mv.sx), y = Math.round(mv.wy + e.screenY - mv.sy); try { NAT.miniMove(x, y); } catch (er) { w.moveTo(x, y); } }, true);
+  const endMv = () => { if (!mv) return; if (mv.nat) NAT.miniDrag(false); mv = null; f.classList.remove('is-drag'); setTimeout(() => { E.s.miniPos = { x: w.screenX, y: w.screenY }; save(); }, 50); };
   f.addEventListener('pointerup', endMv); f.addEventListener('pointercancel', endMv);
   f.addEventListener('pointerdown', e => { const h = e.target.closest('.pl-rz'); if (!h) return; e.preventDefault(); f.setPointerCapture(e.pointerId); rz = { x: e.screenX, w: f.offsetWidth, left: h.classList.contains('l') }; f.classList.add('is-drag'); });
   f.addEventListener('pointermove', e => { if (!rz) return; const t = E.s.miniType || 'bar', dx = (e.screenX - rz.x) * (rz.left ? -1 : 1); f.style.width = clamp(rz.w + dx, MINI[t].min, MINI[t].max) + 'px'; fitNative(w); });
@@ -1840,10 +1851,16 @@ if (NAT && NAT.onGlobalKey) {
   });
   if (E.s.globalKeys !== false) try { NAT.setGlobalKeys(E.GKEYS); } catch (e) {}
 }
+if (NAT) {
+  let lastP = null; E.on('state', () => { const v = !!E.playing; if (v !== lastP) { lastP = v; try { NAT.setPlaying(v); } catch (e) {} } });
+  NAT.onKeysFailed && NAT.onKeysFailed(l => toast(tr('These shortcuts are used by another program') + ': ' + l.join(', ').replace(/Control/g, 'Ctrl')));
+  NAT.onUpdate && NAT.onUpdate(() => toast(tr('A new version of Plastinka is available')));
+}
 if (NAT && NAT.onOpenFiles) NAT.onOpenFiles(list => { const fs = list.map(x => new File([x.data], x.name, { type: x.type || '' })); E.addFiles(fs); });
 
 /* mini player: Document Picture-in-Picture where supported, floating card otherwise */
 function makeMini(doc) {
+  outsideCloser(doc);
   const m = doc.createElement('div'); m.className = 'pl-mini'; m.dataset.type = E.s.miniType || 'bar';
   m.innerHTML = `<div class="pl-mini-v"></div>
     <div class="pl-mini-meta"><b data-bind="title"></b><span data-bind="artist"></span>
@@ -1861,6 +1878,8 @@ function makeMini(doc) {
     <span class="pl-gripbar" title="Drag to move">${icon('GripHorizontal', 18)}</span>
     <span class="pl-rz r" title="Drag to resize" aria-hidden="true"></span><span class="pl-rz l" title="Drag to resize" aria-hidden="true"></span>
     <div class="pl-mini-panel" hidden>
+      <label class="pl-sr"><span>Position</span><input type="range" class="range" data-progress min="0" max="1000" step="1" value="0"><output></output></label>
+      <label class="pl-sr"><span>Volume</span><input type="range" class="range" data-set="volume" min="0" max="1" step="0.01"><output></output></label>
       <label class="pl-sr"><span>Pitch</span><input type="range" class="range center" data-set="pitch" min="-16" max="16" step="0.1"><output data-bind="pitch"></output></label>
       <label class="pl-sr"><span>Distortion</span><input type="range" class="range" data-set="dist" min="0" max="1" step="0.01"><output data-bind="dist"></output></label>
       <label class="pl-sr"><span>Reverb</span><input type="range" class="range" data-set="reverb" min="0" max="1" step="0.01"><output data-bind="reverb"></output></label>
@@ -2162,6 +2181,18 @@ const css = `
 .pl-native.pl-locked .pl-mini-tools,.pl-native.pl-locked .pl-gripbar,.pl-native.pl-locked .pl-rz,.pl-native.pl-locked .pl-mini-ctl{display:none!important}
 .pl-native.pl-locked .pl-mini{opacity:.9}
 .pl-prev{width:100%}
+.pl-mini,.pl-mini *{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.pl-mini img{-webkit-user-drag:none;pointer-events:none}
+.pl-mini .pl-mini-v:focus,.pl-mini .pl-vinyl:focus,.pl-mini .pl-mini-v *:focus{outline:none}
+.pl-mini ::selection{background:transparent}
+.pl-native .pl-gripbar{display:none!important}
+.pl-native .pl-mini-v,.pl-native .pl-mini-v *{cursor:grab!important}
+.pl-native .is-drag .pl-mini-v,.pl-native .is-drag .pl-mini-v *{cursor:grabbing!important}
+.pl-native .pl-mini[data-type=vinyl] .pl-mini-tools{top:-8px!important;bottom:auto!important;opacity:0;transition:opacity .15s}
+.pl-native .pl-float:hover .pl-mini[data-type=vinyl] .pl-mini-tools,.pl-native .pl-mini.panel-open .pl-mini-tools{opacity:1}
+.pl-native .pl-mini[data-type=vinyl] .pl-rz.r,.pl-native .pl-mini[data-type=vinyl] .pl-rz.l{top:4%!important;bottom:auto!important}
+.pl-native .pl-mini:not([data-type=vinyl]) .pl-rz{top:-4px!important;bottom:auto!important}
+.pl-native .pl-mini .pl-mini-panel output:empty{display:none}
 .pl-nat-only{display:none!important}.pl-native .pl-nat-only{display:inline-grid!important}
 html.pl-nat,html.pl-nat body.pl-native{background:transparent!important;overflow:hidden;margin:0;min-height:0;height:100%}
 .pl-native .pl-float{position:absolute;left:12px;top:12px;animation:none;cursor:default}

@@ -27,7 +27,15 @@ Download the installer from **[Releases](https://github.com/yaromyrmysiw-bit/pla
 `Plastinka-Setup-….exe` for Windows, `Plastinka-….dmg` for Mac.
 
 The desktop app has a real floating mini player: just the spinning record on your desktop,
-no window frame, always on top. The big window minimizes while the mini player is open.
+no window frame, always on top, and it never takes focus away from a game.
+
+- Drag the record to move it. Clicks on the empty corners go through to the window underneath.
+- 🔒 Lock (or Ctrl+Alt+K) makes the mini player ignore the mouse completely, for games that hide the cursor.
+- Global shortcuts work in games: Ctrl+Alt+Space play/pause, Ctrl+Alt+→/← next/previous,
+  Ctrl+Alt+↑/↓ volume, Ctrl+Alt+L like, Ctrl+Alt+M mini player, Ctrl+Alt+K lock.
+- Closing the big window while music plays keeps Plastinka in the tray (next to the clock).
+- Games in exclusive full screen draw over everything; set the game to "Borderless" or "Windowed full screen"
+  to see the mini player on top.
 
 The app is not code-signed yet, so the first launch shows a warning:
 - **Windows:** "Windows protected your PC" → *More info* → *Run anyway*.
