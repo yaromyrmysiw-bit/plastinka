@@ -1,8 +1,8 @@
 // Plastinka desktop app (Electron).
 // The player itself is the same web app (../index.html + ../engine.js, copied into ./app at build time).
 // The desktop shell adds what a browser can't: a frameless, transparent, always-on-top mini player,
-// minimizing the big window while the mini player is open, and "Open with Plastinka" for audio files.
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+// global shortcuts that work in games, and "Open with Plastinka" for audio files.
+const { app, BrowserWindow, ipcMain, shell, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -35,9 +35,10 @@ function create() {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
-          frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
-          alwaysOnTop: true, resizable: false, maximizable: false, fullscreenable: false,
-          skipTaskbar: false, title: 'Plastinka mini',
+          frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, thickFrame: false,
+          alwaysOnTop: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+          // never steals focus from a game or another program; stays out of Alt+Tab and the taskbar
+          focusable: false, skipTaskbar: true, title: 'Plastinka mini',
           webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, backgroundThrottling: false }
         }
       };
@@ -47,16 +48,27 @@ function create() {
   });
   win.webContents.on('did-create-window', child => {
     mini = child;
-    child.setAlwaysOnTop(true, 'floating');
+    child.setAlwaysOnTop(true, 'screen-saver');
     child.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    child.on('closed', () => { mini = null; });
+    child.setIgnoreMouseEvents(true, { forward: true });
+    // full-screen games and Alt+Tab can push other windows down: keep putting the mini player back on top
+    const keep = setInterval(() => { if (child.isDestroyed()) return; child.setAlwaysOnTop(true, 'screen-saver'); child.moveTop(); }, 1500);
+    child.on('closed', () => { clearInterval(keep); mini = null; });
   });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } });
   win.on('closed', () => { win = null; if (mini) mini.close(); });
 }
 
-ipcMain.on('mini-opened', () => { if (win) win.minimize(); });
-ipcMain.on('mini-closed', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+ipcMain.on('mini-opened', () => {});
+ipcMain.on('mini-closed', () => {});
+ipcMain.on('mini-ignore', (e, ignore, forward) => { if (mini && !mini.isDestroyed()) mini.setIgnoreMouseEvents(!!ignore, ignore ? { forward: !!forward } : undefined); });
+ipcMain.on('mini-move', (e, x, y) => { if (mini && !mini.isDestroyed()) { const b = mini.getBounds(); mini.setBounds({ x: Math.round(x), y: Math.round(y), width: b.width, height: b.height }); } });
+// shortcuts that work everywhere (games, other programs, the mini player)
+ipcMain.on('global-keys', (e, list) => {
+  globalShortcut.unregisterAll();
+  (list || []).forEach(([id, acc]) => { try { globalShortcut.register(acc, () => { if (win && !win.isDestroyed()) win.webContents.send('global-key', id); }); } catch (er) {} });
+});
+app.on('will-quit', () => globalShortcut.unregisterAll());
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

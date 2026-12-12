@@ -1116,7 +1116,7 @@ E.openSettings = sec => {
         <div class="scroll"><table class="pl-fmt"><tr><th>Format</th><th>Extension</th><th>Plays here</th></tr>${FORMATS.map(([n, x, m]) => { const ok = !!probe.canPlayType(m); return `<tr><td>${n}</td><td>.${x}</td><td class="${ok ? 'ok' : 'no'}">${ok ? 'Yes' : 'No'}</td></tr>`; }).join('')}</table></div>
         <div class="pl-row2"><div><b>Remove imported music</b><p>Clears your files from this browser. Demo records stay.</p></div><button class="chip danger" data-clear>${icon('Trash2', 15)}<span>Clear</span></button></div>
       </section>
-      <section data-pane="keys" hidden><h2>Shortcuts</h2><p class="pl-hint">Click a key to change it. Backspace clears it, Esc cancels.</p><div class="pl-keys" data-keys></div>
+      <section data-pane="keys" hidden><h2>Shortcuts</h2><p class="pl-hint">Click a key to change it. Backspace clears it, Esc cancels.</p><div class="pl-keys" data-keys></div>${E.native ? `<h3>Global shortcuts</h3><p class="pl-hint">Work everywhere: in games, in other programs and in the mini player.</p><div class="pl-keys">${E.GKEYS.map(([id, acc]) => { const a = KEYACTS.find(x => x[0] === id); const n = id === 'miniLock' ? 'Lock mini player (clicks pass through)' : id === 'mini' ? 'Open / close mini player' : a ? a[1] : id; return `<div class="pl-key"><span>${esc(tr(n))}</span><span class="pl-kb">${esc(acc.replace('Control', 'Ctrl').replace('Right', '→').replace('Left', '←').replace('Up', '↑').replace('Down', '↓'))}</span><span></span></div>`; }).join('')}</div>` : ''}
         <div class="chips"><button class="chip" data-kall>${icon('RotateCcw', 14)}<span>Reset all shortcuts</span></button></div>
         <h3>Mouse</h3><table class="pl-info">${SHORTCUTS.slice(-3).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table></section>
     </div></div>`;
@@ -1169,7 +1169,7 @@ const L = {
 'Shuffle (S)':['Перемешать (S)','Перемішати (S)','عشوائي (S)'],'Previous (Shift + ←)':['Предыдущий (Shift + ←)','Попередній (Shift + ←)','السابق (Shift + ←)'],'Play / Pause (Space)':['Играть / пауза (пробел)','Грати / пауза (пробіл)','تشغيل / إيقاف (مسافة)'],'Next (Shift + →)':['Следующий (Shift + →)','Наступний (Shift + →)','التالي (Shift + →)'],'Repeat (R)':['Повтор (R)','Повтор (R)','تكرار (R)'],'Mute (M)':['Без звука (M)','Без звуку (M)','كتم (M)'],'Volume':['Громкость','Гучність','مستوى الصوت'],
 'Import music files (or drag files and folders in)':['Импорт музыки (или перетащите файлы и папки)','Імпорт музики (або перетягніть файли й теки)','استيراد الموسيقى (أو اسحب الملفات والمجلدات)'],'Import a whole folder (albums)':['Импорт папки (альбомы)','Імпорт теки (альбоми)','استيراد مجلد كامل (ألبومات)'],'Import a folder':['Импорт папки','Імпорт теки','استيراد مجلد'],'App style and appearance':['Стиль и оформление','Стиль і оформлення','النمط والمظهر'],'Settings':['Настройки','Налаштування','الإعدادات'],'Mini player on top (P)':['Мини-плеер поверх окон (P)','Мініплеєр поверх вікон (P)','مشغل مصغر في الأعلى (P)'],'Mini player':['Мини-плеер','Мініплеєр','المشغل المصغر'],
 'Waveform, click to seek':['Дорожка, нажмите для перемотки','Доріжка, натисніть для перемотки','الموجة، اضغط للانتقال'],'Drag the record to scrub':['Крутите пластинку для перемотки','Крутіть платівку для перемотки','أدر الأسطوانة للتنقل'],'Add to Liked Songs (L)':['В любимые (L)','До улюблених (L)','إضافة إلى المفضلة (L)'],'Remove from Liked Songs (L)':['Убрать из любимых (L)','Прибрати з улюблених (L)','إزالة من المفضلة (L)'],
-'Remove':['Удалить','Видалити','حذف'],'Close':['Закрыть','Закрити','إغلاق'],'Bar':['Полоска','Смужка','شريط'],'Card':['Карточка','Картка','بطاقة'],'Record only':['Только пластинка','Лише платівка','الأسطوانة فقط'],'Like':['Нравится','Подобається','إعجاب'],'Back to full player':['К полному плееру','До повного плеєра','العودة إلى المشغل الكامل'],'Pitch, reverb and tracks':['Тон, реверб и треки','Тон, реверб і треки','الطبقة والصدى والمقاطع'],'Drag to move':['Перетащите, чтобы сдвинуть','Перетягніть, щоб посунути','اسحب للتحريك'],
+'Remove':['Удалить','Видалити','حذف'],'Close':['Закрыть','Закрити','إغلاق'],'Bar':['Полоска','Смужка','شريط'],'Card':['Карточка','Картка','بطاقة'],'Record only':['Только пластинка','Лише платівка','الأسطوانة فقط'],'Like':['Нравится','Подобається','إعجاب'],'Back to full player':['К полному плееру','До повного плеєра','العودة إلى المشغل الكامل'],'Global shortcuts':['Глобальные сочетания клавиш','Глобальні сполучення клавіш','اختصارات عامة'],'Work everywhere: in games, in other programs and in the mini player.':['Работают везде: в играх, других программах и в мини-плеере.','Працюють усюди: в іграх, інших програмах і в міні-плеєрі.','تعمل في كل مكان: في الألعاب والبرامج الأخرى والمشغل المصغر.'],'Lock mini player (clicks pass through)':['Заблокировать мини-плеер (клики проходят насквозь)','Заблокувати міні-плеєр (кліки проходять наскрізь)','قفل المشغل المصغر (النقرات تمر عبره)'],'Open / close mini player':['Открыть / закрыть мини-плеер','Відкрити / закрити міні-плеєр','فتح / إغلاق المشغل المصغر'],'Lock: clicks pass through (Ctrl+Alt+K unlocks)':['Замок: клики проходят насквозь (Ctrl+Alt+K — снять)','Замок: кліки проходять наскрізь (Ctrl+Alt+K — зняти)','قفل: النقرات تمر عبره (Ctrl+Alt+K لإلغاء القفل)'],'Mini player locked: clicks pass through':['Мини-плеер заблокирован: клики проходят насквозь','Міні-плеєр заблоковано: кліки проходять наскрізь','تم قفل المشغل المصغر: النقرات تمر عبره'],'Mini player unlocked':['Мини-плеер разблокирован','Міні-плеєр розблоковано','تم إلغاء قفل المشغل المصغر'],'Pitch, reverb and tracks':['Тон, реверб и треки','Тон, реверб і треки','الطبقة والصدى والمقاطع'],'Drag to move':['Перетащите, чтобы сдвинуть','Перетягніть, щоб посунути','اسحب للتحريك'],
 'Previous':['Предыдущий','Попередній','السابق'],'Next':['Следующий','Наступний','التالي'],'Shuffle':['Перемешать','Перемішати','عشوائي'],'Repeat':['Повтор','Повтор','تكرار'],'Mute':['Без звука','Без звуку','كتم'],'Double-click to reset':['Двойной клик — сброс','Подвійний клік — скинути','انقر مرتين لإعادة الضبط'],'Scroll left':['Влево','Ліворуч','يسار'],'Scroll right':['Вправо','Праворуч','يمين'],'Close mixer':['Закрыть микшер','Закрити мікшер','إغلاق المازج'],'Lift to pause':['Поднять — пауза','Підняти — пауза','ارفع للإيقاف'],
 'Library views':['Разделы библиотеки','Розділи бібліотеки','أقسام المكتبة'],'Search tracks':['Поиск треков','Пошук треків','البحث في المقاطع'],'Sort':['Сортировка','Сортування','ترتيب'],'Playlist name':['Название плейлиста','Назва плейлиста','اسم القائمة'],'Delete playlist':['Удалить плейлист','Видалити плейлист','حذف القائمة'],'All albums':['Все альбомы','Усі альбоми','كل الألبومات'],
 'Added to Liked Songs':['Добавлено в любимые','Додано до улюблених','أضيفت إلى المفضلة'],'Removed from Liked Songs':['Убрано из любимых','Прибрано з улюблених','أزيلت من المفضلة'],'Plays next':['Сыграет следующим','Заграє наступним','سيُشغَّل تاليًا'],'Added to queue':['Добавлено в очередь','Додано в чергу','أضيف إلى الانتظار'],'Added 1 track':['Добавлен 1 трек','Додано 1 трек','أضيف مقطع واحد'],'Already in your library':['Уже в библиотеке','Вже в бібліотеці','موجود في مكتبتك'],
@@ -1426,7 +1426,7 @@ const ACTS = {
   play: () => E.toggle(), prev: () => E.prev(), next: () => E.next(),
   shuffle: () => E.set('shuffle', !E.s.shuffle), repeat: () => E.cycleRepeat(), sync: () => E.set('sync', !E.s.sync),
   mute: () => E.set('muted', !E.s.muted), add: () => { pickers(); fileInput.click(); }, folder: () => { pickers(); dirInput.click(); },
-  pip: () => E.openPiP(), collapse: () => E.collapse(true), expand: () => { if (E.pip) E.pip.close(); E.collapse(false); },
+  pip: () => E.openPiP(), miniLock: () => E.setMiniLock(!E.s.miniLock), collapse: () => E.collapse(true), expand: () => { if (E.pip) E.pip.close(); E.collapse(false); },
   skin: () => { const b = document.querySelector('[data-act=skin]'), r = b ? b.getBoundingClientRect() : { left: 20, bottom: 60 }; openMenu(r.left - 150, r.bottom + 6, [{ label: 'App style', head: true }, ...E.skinList.map(([id, name]) => ({ label: name, icon: 'LayoutTemplate', check: id === E.skinCur, act: () => E.onSkin(id) })), '-', { label: 'Appearance', head: true }, ...[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => ({ label: l, icon: k === 'dark' ? 'Moon' : k === 'light' ? 'Sun' : 'Monitor', check: E.s.mode === k, act: () => E.set('mode', k) }))]); },
   settings: () => E.openSettings(), output: () => { const b = document.activeElement && document.activeElement.getBoundingClientRect ? document.activeElement.getBoundingClientRect() : { left: 40, bottom: 80 }; outputMenu(b.left, b.bottom + 6); },
   like: () => E.like(E.cur), pitch0: () => E.set('pitch', 0), loop: () => E.loopToggle(4), brake: () => E.brake(), filter0: () => E.set('filter', 0), cue1: () => E.hotCue(0), cue2: () => E.hotCue(1), cue3: () => E.hotCue(2), cue4: () => E.hotCue(3), cueclear: () => E.clearCues(),
@@ -1769,7 +1769,7 @@ function fitNative(w) {
 function openNativeMini() {
   const t = E.s.miniType || 'bar', w0 = miniW(t);
   const W = w0 + 60, H = t === 'bar' ? MINI.bar.h + 90 : t === 'vinyl' ? w0 + 120 : Math.round(w0 * 1.45) + 80;
-  const x = Math.max(0, screen.availWidth - W - 40), y = Math.max(0, screen.availHeight - H - 40);
+  const sp = E.s.miniPos; const x = sp ? sp.x : Math.max(0, screen.availWidth - W - 40), y = sp ? sp.y : Math.max(0, screen.availHeight - H - 40);
   const w = window.open('about:blank', 'plmini', `width=${W},height=${H},left=${x},top=${y}`);
   if (!w) return null;
   w._native = true;
@@ -1788,7 +1788,29 @@ function openNativeMini() {
   m.querySelector('[data-act=expand]').onclick = e => { e.stopPropagation(); w.close(); };
   doc.addEventListener('keydown', keyHandler);
   /* resize from both sides with the round handles; move with the grip (drag region handled by the OS) */
-  let rz = null;
+  let rz = null, mv = null, ign = null;
+  /* click-through: transparent parts of the window let the mouse pass to whatever is underneath */
+  const solid = (x, y) => {
+    if (E.s.miniLock) return false;
+    if (rz || mv) return true;
+    const el = doc.elementFromPoint(x, y); if (!el || el === doc.body || el === doc.documentElement || el === f) return false;
+    if (el.closest('button,input,label,.pl-gripbar,.pl-rz,.pl-mini-panel')) return true;
+    const mm = f.querySelector('.pl-mini');
+    if ((E.s.miniType || 'bar') === 'vinyl') { const r = f.querySelector('.pl-mini-v').getBoundingClientRect(); const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2); return dx * dx + dy * dy <= (r.width / 2) * (r.width / 2) + 4; }
+    return !!el.closest('.pl-mini') || mm.contains(el);
+  };
+  const setIgn = v => { if (v === ign) return; ign = v; try { NAT.miniIgnore(v, !E.s.miniLock); } catch (e) {} };
+  w._solid = solid; w._setIgn = setIgn;
+  doc.addEventListener('mousemove', e => setIgn(!solid(e.clientX, e.clientY)));
+  doc.addEventListener('mouseleave', () => { if (!rz && !mv) setIgn(true); });
+  setIgn(true);
+  f.addEventListener('pointerdown', e => {
+    if (!e.target.closest('.pl-gripbar')) return;
+    e.preventDefault(); f.setPointerCapture(e.pointerId); mv = { sx: e.screenX, sy: e.screenY, wx: w.screenX, wy: w.screenY }; f.classList.add('is-drag');
+  });
+  f.addEventListener('pointermove', e => { if (!mv) return; const x = Math.round(mv.wx + e.screenX - mv.sx), y = Math.round(mv.wy + e.screenY - mv.sy); try { NAT.miniMove(x, y); } catch (er) { w.moveTo(x, y); } });
+  const endMv = () => { if (!mv) return; mv = null; f.classList.remove('is-drag'); E.s.miniPos = { x: w.screenX, y: w.screenY }; save(); };
+  f.addEventListener('pointerup', endMv); f.addEventListener('pointercancel', endMv);
   f.addEventListener('pointerdown', e => { const h = e.target.closest('.pl-rz'); if (!h) return; e.preventDefault(); f.setPointerCapture(e.pointerId); rz = { x: e.screenX, w: f.offsetWidth, left: h.classList.contains('l') }; f.classList.add('is-drag'); });
   f.addEventListener('pointermove', e => { if (!rz) return; const t = E.s.miniType || 'bar', dx = (e.screenX - rz.x) * (rz.left ? -1 : 1); f.style.width = clamp(rz.w + dx, MINI[t].min, MINI[t].max) + 'px'; fitNative(w); });
   const end = () => { if (!rz) return; rz = null; f.classList.remove('is-drag'); E.s.miniW = E.s.miniW || {}; E.s.miniW[E.s.miniType || 'bar'] = f.offsetWidth; save(); };
@@ -1797,10 +1819,26 @@ function openNativeMini() {
   requestAnimationFrame(() => fitNative(w)); setTimeout(() => fitNative(w), 300);
   w.addEventListener('pagehide', () => { if (E.pip === w) E.pip = null; document.body.classList.remove('pl-collapsed'); try { NAT.miniClosed(); } catch (e) {} E.emit('state'); });
   addEventListener('beforeunload', () => { try { w.close(); } catch (e) {} });
-  document.body.classList.add('pl-collapsed');
+  doc.body.classList.toggle('pl-locked', !!E.s.miniLock);
   try { NAT.miniOpened(); } catch (e) {}
   E.emit('state');
   return w;
+}
+/* lock = the mini player ignores the mouse completely (for games with a hidden, captured cursor) */
+E.setMiniLock = on => {
+  E.s.miniLock = !!on; save();
+  const w = E.pip; if (w && w._native) { w.document.body.classList.toggle('pl-locked', E.s.miniLock); w._setIgn && (w._setIgn(null), w._setIgn(true)); }
+  toast(E.s.miniLock ? tr('Mini player locked: clicks pass through') : tr('Mini player unlocked'));
+  E.emit('state');
+};
+E.GKEYS = [['play', 'Control+Alt+Space'], ['next', 'Control+Alt+Right'], ['prev', 'Control+Alt+Left'], ['volUp', 'Control+Alt+Up'], ['volDown', 'Control+Alt+Down'], ['like', 'Control+Alt+L'], ['miniLock', 'Control+Alt+K'], ['mini', 'Control+Alt+M']];
+if (NAT && NAT.onGlobalKey) {
+  NAT.onGlobalKey(id => {
+    if (id === 'miniLock') return E.setMiniLock(!E.s.miniLock);
+    if (id === 'mini') return E.openPiP();
+    const a = KEYACTS.find(x => x[0] === id); if (a) a[3]();
+  });
+  if (E.s.globalKeys !== false) try { NAT.setGlobalKeys(E.GKEYS); } catch (e) {}
 }
 if (NAT && NAT.onOpenFiles) NAT.onOpenFiles(list => { const fs = list.map(x => new File([x.data], x.name, { type: x.type || '' })); E.addFiles(fs); });
 
@@ -1817,6 +1855,7 @@ function makeMini(doc) {
       <button class="pl-ib" data-mini="vinyl" data-icon="Disc3" data-size="15" aria-label="Record only" title="Record only"></button>
       <button class="pl-ib" data-act="like" data-icon="Heart" data-size="15" aria-label="Like"></button>
       <button class="pl-ib" data-minipanel data-icon="Ellipsis" data-size="15" aria-label="Pitch, reverb and tracks" title="Pitch, reverb and tracks"></button>
+      <button class="pl-ib pl-nat-only" data-act="miniLock" data-icon="Lock" data-size="15" aria-label="Lock: clicks pass through (Ctrl+Alt+K unlocks)" title="Lock: clicks pass through (Ctrl+Alt+K unlocks)"></button>
       <button class="pl-ib" data-act="expand" data-icon="Maximize2" data-size="15" aria-label="Back to full player" title="Back to full player"></button>
     </div>
     <span class="pl-gripbar" title="Drag to move">${icon('GripHorizontal', 18)}</span>
@@ -2117,6 +2156,13 @@ const css = `
 .pl-mp-list b{font-size:13px;font-weight:550}.pl-mp-list small{font-size:11.5px;color:var(--mute,inherit)}
 .pl-pip .pl-mini .pl-mini-panel{position:fixed!important;inset:0!important;top:0!important;bottom:0!important;left:0!important;right:0!important;width:auto!important;transform:none!important;margin:0!important;border-radius:0;max-height:none!important;z-index:50;padding-top:42px;overflow:auto}
 .pl-pip{background:#0b0b0d;overflow:hidden}
+.pl-native *,.pl-native *::before,.pl-native *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.pl-native .pl-mini[data-type=vinyl] .pl-mini-v{filter:none!important;border-radius:50%;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.pl-native .pl-mini[data-type=vinyl] .pl-mini-ctl .pl-ib{background:rgba(0,0,0,.72)}
+.pl-native.pl-locked .pl-mini-tools,.pl-native.pl-locked .pl-gripbar,.pl-native.pl-locked .pl-rz,.pl-native.pl-locked .pl-mini-ctl{display:none!important}
+.pl-native.pl-locked .pl-mini{opacity:.9}
+.pl-prev{width:100%}
+.pl-nat-only{display:none!important}.pl-native .pl-nat-only{display:inline-grid!important}
 html.pl-nat,html.pl-nat body.pl-native{background:transparent!important;overflow:hidden;margin:0;min-height:0;height:100%}
 .pl-native .pl-float{position:absolute;left:12px;top:12px;animation:none;cursor:default}
 .pl-native .pl-gripbar{-webkit-app-region:drag;cursor:move}
