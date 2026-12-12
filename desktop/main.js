@@ -113,7 +113,8 @@ function create() {
     child.setIgnoreMouseEvents(true, { forward: true });
     setTimeout(() => onScreen(child), 400);
     // full-screen games and Alt+Tab can push other windows down: keep putting the mini player back on top
-    const keep = setInterval(() => { if (child.isDestroyed()) return; if (!child.isAlwaysOnTop()) top(); }, 2000);
+    // games that force themselves on top: keep re-raising (no focus change) so we stay above them
+    const keep = setInterval(() => { if (child.isDestroyed() || !child.isVisible()) return; if (!child.isAlwaysOnTop()) top(); child.moveTop(); }, 700);
     child.on('closed', () => { clearInterval(keep); mini = null; });
   });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } });
