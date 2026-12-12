@@ -1,0 +1,36 @@
+name: Desktop test (Windows)
+
+# Runs the real desktop app on a Windows machine and checks the mini player against
+# other windows and a full-screen "game". Screenshots and results are attached to the run.
+on:
+  push:
+    branches: [main]
+    paths: ['engine.js', 'desktop/**', '.github/workflows/desktop-test.yml']
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --no-audit --no-fund playwright-core@1.65.1
+      - run: npm run prepare-app
+      - run: npx electron-builder --dir --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - run: node test/win-test.js
+        env:
+          SOAK_MIN: '4'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-test
+          path: desktop/test-out/
