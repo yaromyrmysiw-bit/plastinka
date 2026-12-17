@@ -128,10 +128,19 @@ function create() {
     child.on('blur', top); child.on('show', top);
     child.setIgnoreMouseEvents(true, { forward: true });
     setTimeout(() => onScreen(child), 400);
-    // full-screen games and Alt+Tab can push other windows down: keep putting the mini player back on top
-    // games that force themselves on top: keep re-raising (no focus change) so we stay above them
-    const keep = setInterval(() => { if (quitting || child.isDestroyed()) return; if (!child.isVisible()) child.showInactive(); if (!child.isAlwaysOnTop()) top(); child.moveTop(); }, 700);
-    child.on('closed', () => { clearInterval(keep); if (mini === child) { if (drag) { clearTimeout(drag.cap); clearInterval(drag.t); } drag = null; mini = null; } });
+    // A competing topmost window can cover the player without changing its flag.
+    // Only use the shorter recovery interval while another Windows app has focus.
+    let keep;
+    const recover = () => {
+      if (quitting || child.isDestroyed()) return;
+      if (!child.isVisible()) child.showInactive();
+      if (!child.isAlwaysOnTop()) top();
+      child.moveTop();
+      const background = process.platform === 'win32' && win && !win.isDestroyed() && !win.isFocused();
+      keep = setTimeout(recover, background ? 40 : 700);
+    };
+    recover();
+    child.on('closed', () => { clearTimeout(keep); if (mini === child) { if (drag) { clearTimeout(drag.cap); clearInterval(drag.t); } drag = null; mini = null; } });
   });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } });
   win.on('closed', () => { log('main window closed'); win = null; if (mini) mini.close(); });

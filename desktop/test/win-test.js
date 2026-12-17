@@ -63,7 +63,15 @@ const above = (list, a, b) => { const A = list.find(w => w.title === a), B = lis
 
   const g2 = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'win.ps1'), 'game', 'topmost']); await sleep(7000);
   L = wins(); R.gameTop = L;
-  check('mini above a game that forces itself on top (best effort)', above(L, 'Plastinka mini', 'FakeGame').ok, L.slice(0, 6));
+  // Observe repeated attempts to steal z-order, including the initial snapshot.
+  const frames = [L, ...ps('sample').split(/\r?\n/).map(line => JSON.parse(line))];
+  let visible = 0, misses = 0, longest = 0;
+  for (const frame of frames) {
+    if (above(frame, 'Plastinka mini', 'FakeGame').ok) { visible++; misses = 0; }
+    else longest = Math.max(longest, ++misses);
+  }
+  R.competition = { visible, total: frames.length, longest, initial: above(L, 'Plastinka mini', 'FakeGame').ok };
+  check('mini recovers from repeated topmost requests', visible >= frames.length * 0.85 && longest <= 3, R.competition);
   shot('4-mini-over-topmost-game');
   try { execFileSync('taskkill', ['/F', '/T', '/PID', String(g2.pid)]); } catch (e) {}
   await sleep(1500);

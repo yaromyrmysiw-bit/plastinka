@@ -28,6 +28,12 @@ public class W {
 "@
 switch ($cmd) {
   'list' { [W]::List() }
+  'sample' {
+    for ($i = 0; $i -lt 100; $i++) {
+      [W]::List()
+      Start-Sleep -Milliseconds 31
+    }
+  }
   'shot' {
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
