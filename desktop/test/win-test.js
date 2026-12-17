@@ -16,7 +16,8 @@ const check = (name, ok, info) => { R.checks.push({ name, ok: !!ok, info }); con
 const above = (list, a, b) => { const A = list.find(w => w.title === a), B = list.find(w => w.title.startsWith(b)); return { ok: !!(A && B && A.z < B.z), mini: A, other: B }; };
 
 (async () => {
-  const app = await _electron.launch({ executablePath: EXE, args: [] });
+  const launch = () => _electron.launch({ executablePath: EXE, args: [] });
+  const app = await launch();
   R.memory = [];
   let phase = 'startup';
   const sample = async () => {
@@ -120,7 +121,27 @@ const above = (list, a, b) => { const A = list.find(w => w.title === a), B = lis
 
   try { R.log = fs.readFileSync(path.join(process.env.APPDATA, 'Plastinka', 'plastinka.log'), 'utf8'); } catch (e) { R.log = String(e); }
   try { np.kill(); } catch (e) {}
-  await app.close().catch(() => {});
+  const keys = await page.evaluate(() => {
+    const imported = Plastinka.tracks.filter(t => t.file && /^ram-/.test(t.file.name));
+    Plastinka.like(imported[0], true);
+    return imported.map(t => t.key).sort();
+  });
+  await app.close();
+  const restarted = await launch();
+  try {
+    const restored = await restarted.firstWindow();
+    await restored.waitForFunction(() => Plastinka.tracks.some(t => t.demo));
+    const library = await restored.evaluate(() => {
+      const imports = Plastinka.tracks.filter(t => t.file && /^ram-/.test(t.file.name));
+      return { keys: imports.map(t => t.key).sort(), likes: imports.filter(t => Plastinka.isLiked(t)).length };
+    });
+    check('five distinct files restored after exit', new Set(keys).size === 5 &&
+      JSON.stringify(keys) === JSON.stringify(library.keys), library);
+    check('like survives restart', library.likes === 1);
+    await restored.evaluate(() => Plastinka.play(Plastinka.tracks.findIndex(t => t.file)));
+    await restored.waitForFunction(() => Plastinka.playing && Plastinka.active().el.currentTime > 0.3);
+    check('restored audio plays', true);
+  } finally { await restarted.close(); }
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(R, null, 2));
   const failed = R.checks.filter(c => !c.ok).map(c => c.name);
   if (failed.length) process.exitCode = 1;
