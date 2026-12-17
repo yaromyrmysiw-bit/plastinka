@@ -7,7 +7,7 @@
   "author": "yaromyrmysiw-bit",
   "license": "UNLICENSED",
   "scripts": {
-    "prepare-app": "node -e \"const fs=require('fs');fs.rmSync('app',{recursive:true,force:true});fs.mkdirSync('app');['index.html','engine.js'].forEach(f=>fs.copyFileSync('../'+f,'app/'+f));fs.cpSync('../icons','app/icons',{recursive:true})\"",
+    "prepare-app": "node prepare-app.js",
     "start": "npm run prepare-app && electron .",
     "dist": "npm run prepare-app && electron-builder --publish never"
   },

@@ -342,7 +342,7 @@ function mediaSession() {
 const PALS = [['#f2e8d5', '#e4572e', '#1d3557'], ['#0b132b', '#5bc0be', '#f6ae2d'], ['#ffd6e0', '#3a0ca3', '#ff595e'], ['#e9f5db', '#2d6a4f', '#f4a261'], ['#14213d', '#fca311', '#e5e5e5'], ['#f1faee', '#457b9d', '#e63946'], ['#2b2d42', '#ef233c', '#edf2f4'], ['#fefae0', '#606c38', '#bc6c25'], ['#1b1b1e', '#c5f277', '#7b61ff'], ['#e0fbfc', '#ee6c4d', '#293241']];
 function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function genCover(seed, palIdx) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 600; const x = cv.getContext('2d');
+  const cv = document.createElement('canvas'); cv.width = cv.height = 384; const x = cv.getContext('2d'); x.scale(384 / 600, 384 / 600);
   let s = hash(seed) || 1; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
   const pi = Math.floor(rnd() * PALS.length), [bg, a, b] = PALS[palIdx != null ? palIdx % PALS.length : pi], style = Math.floor(rnd() * 4);
   x.fillStyle = bg; x.fillRect(0, 0, 600, 600);
@@ -395,7 +395,7 @@ E.on('track', t => makeGlow(t && t.cover)); E.on('track', t => coverHue(t && t.c
 /* typographic paper label for tracks without artwork */
 const LABELS = [['#ECE4D0', '#1D1D1F', '#C8102E'], ['#1F3A5F', '#F4EFE6', '#F2B134'], ['#F2B134', '#1D1D1F', '#1D1D1F'], ['#C8102E', '#FFF4E6', '#FFF4E6'], ['#0E7C66', '#F4EFE6', '#F4EFE6'], ['#2B2D42', '#EDF2F4', '#EF233C'], ['#F7D6E0', '#2B2D42', '#7B2CBF'], ['#121212', '#F5F5F5', '#FF6B35']];
 function genLabel(title, sub, seed) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 600; const x = cv.getContext('2d');
+  const cv = document.createElement('canvas'); cv.width = cv.height = 384; const x = cv.getContext('2d'); x.scale(384 / 600, 384 / 600);
   const [bg, ink, acc] = LABELS[hash(seed || title) % LABELS.length];
   x.fillStyle = bg; x.fillRect(0, 0, 600, 600);
   x.strokeStyle = ink; x.globalAlpha = 0.25; x.lineWidth = 2; [282, 268].forEach(r => { x.beginPath(); x.arc(300, 300, r, 0, 7); x.stroke(); }); x.globalAlpha = 1;
@@ -688,8 +688,9 @@ async function analyse(t) {
     const ab = await source.arrayBuffer(), u = new Uint8Array(ab);
     const tags = readID3(u) || readFLAC(u) || (/m4a|mp4|aac/i.test(t.file.name) || t.file.type.includes('mp4') ? readMP4(u) : null) || {};
     if (tags.title) t.title = tags.title; if (tags.artist) t.artist = tags.artist; if (tags.album) t.album = tags.album;
+    if (!E.tracks.includes(t)) return;
     if (!(tags.pic && tags.pic.size > 100) && t.dirCover) { t.coverBlob = t.dirCover; t.cover = URL.createObjectURL(t.dirCover); }
-    if (!t.coverBlob) t.cover = genLabel(t.title, t.artist !== 'Unknown artist' ? t.artist : (t.album || ''), (t.album || '') + t.title);
+    if (!t.coverBlob && !tags.pic && (tags.title || tags.artist || tags.album)) t.cover = genLabel(t.title, t.artist !== 'Unknown artist' ? t.artist : (t.album || ''), (t.album || '') + t.title);
     if (t.lrcFile) { try { t.lyrics = parseLRC(await t.lrcFile.text()); } catch (e) {} }
     if (tags.pic && tags.pic.size > 100) { t.coverBlob = tags.pic; t.cover = URL.createObjectURL(tags.pic); }
     E.emit('list');
@@ -708,6 +709,9 @@ E.remove = i => {
   const fix = a => a.filter(x => x !== i).map(x => x > i ? x - 1 : x);
   E.tracks.splice(i, 1); if (E.curIdx > i) E.curIdx--; E.uq = fix(E.uq); if (E.pctx) E.pctx = fix(E.pctx);
   E.decks.forEach(d => { if (d.track === t) d.track = null; });
+  for (const url of [t.url, t.cover]) {
+    if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+  }
   if (t.file) idb.del(t.key).catch(() => {});
   LIB.liked = LIB.liked.filter(k => k !== t.key); LIB.playlists.forEach(p => p.keys = p.keys.filter(k => k !== t.key)); LIB.recent = LIB.recent.filter(k => k !== t.key); saveLib();
   rebuildOrder(); toast('Removed ' + t.title); E.emit('list'); E.emit('lib');
@@ -805,6 +809,19 @@ function wav(buf) {
 }
 async function loadDemos(n) {
   const list = DEMOS.slice(0, n || DEMOS.length);
+  // Desktop ships the six original recordings. Leave synthesis for the web version.
+  const recordings = window.plastinkaDemos;
+  if (recordings && list.every((sp, i) => recordings[i]?.title === sp.title)) {
+    list.forEach((sp, i) => {
+      const knownKey = keyInfo(sp.root % 12, sp.minor);
+      addTrack({ ...recordings[i], key: 'demo:' + sp.title, artist: sp.artist, album: sp.album,
+        url: new URL('demos/' + i + '.ogg', document.baseURI).href, demo: true,
+        cover: genCover(sp.title, sp.pal), bpm: sp.bpm, offset: 0, knownKey, musicalKey: knownKey });
+    });
+    E.emit('demos');
+    restorePosition();
+    return;
+  }
   const placeholders = list.map(sp => addTrack({ key: 'demo:' + sp.title, title: sp.title, artist: sp.artist, album: sp.album, url: '', cover: genCover(sp.title, sp.pal), demo: true, state: 'pressing' }));
   const pending = list.map((sp, i) => [sp, placeholders[i]]);
   /* one render at a time (offline rendering runs off the main thread); the record someone clicked goes first */

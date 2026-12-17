@@ -1,0 +1,10 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const out = path.join(__dirname, 'app');
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(out);
+fs.cpSync('../icons', 'app/icons', { recursive: true });
+fs.cpSync('demos', 'app/demos', { recursive: true });
+fs.copyFileSync('../engine.js', 'app/engine.js');
+const html = fs.readFileSync('../index.html', 'utf8');
+fs.writeFileSync('app/index.html', html.replace('<script src="engine.js">', '<script src="demos/metadata.js"></script>\n<script src="engine.js">'));
