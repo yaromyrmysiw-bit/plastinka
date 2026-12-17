@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('plastinkaNative', {
+  onMiniHover: cb => ipcRenderer.on('mini-hover', (_, x, y) => cb(x, y)),
   miniOpened: () => ipcRenderer.send('mini-opened'),
   miniClosed: () => ipcRenderer.send('mini-closed'),
   miniIgnore: (ignore, forward) => ipcRenderer.send('mini-ignore', ignore, forward),

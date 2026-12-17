@@ -1805,6 +1805,10 @@ outsideCloser(document);
 /* desktop app (Electron): the mini player is its own frameless, transparent, always-on-top window */
 const NAT = window.plastinkaNative || null;
 E.native = !!NAT;
+NAT?.onMiniHover?.((x, y) => {
+  const w = E.pip;
+  if (w?._native && !w.closed && !E.s.miniLock && w._solid?.(x, y)) w._setIgn(false);
+});
 function fitNative(w) {
   const d = w.document, f = d.querySelector('.pl-float'); if (!f) return;
   const panel = f.querySelector('.pl-mini-panel'); if (panel) panel.style.top = '';
@@ -1856,7 +1860,7 @@ function openNativeMini() {
   setIgn(true);
   f.addEventListener('pointerdown', e => {
     if (e.button !== 0 || e.target.closest('button,input,.pl-rz,.pl-mini-panel,.pl-mini-tools')) return;
-    if (!e.target.closest('.pl-gripbar,.pl-mini-v,.pl-mini-meta') && !(E.s.miniType === 'bar' && e.target.closest('.pl-mini'))) return;
+    if (!e.target.closest('.pl-gripbar,.pl-mini-v,.pl-mini-meta,.pl-mini[data-type=vinyl]') && !(E.s.miniType === 'bar' && e.target.closest('.pl-mini'))) return;
     e.preventDefault(); e.stopPropagation(); f.setPointerCapture(e.pointerId);
     mv = { id: e.pointerId };
     f.classList.add('is-drag');

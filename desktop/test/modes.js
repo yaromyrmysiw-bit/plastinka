@@ -28,7 +28,16 @@ module.exports = async function modes({ app, page, ps, wins, shot, sleep, check 
   const rect = rows => rows.find(w=>w.title==='Plastinka mini').rect;
   const [l,t,r,b] = rect(wins());
   const point = [Math.round((l+r)/2),Math.round(t+(b-t)*0.28)];
+  await page.evaluate(()=>{
+    window.dragTrace=[];
+    for (const name of ['pointerdown','pointermove','pointerup','lostpointercapture']) {
+      Plastinka.pip.document.addEventListener(name,e=>{
+        if(name!=='pointermove'||e.buttons) window.dragTrace.push([name,e.buttons,e.target.className?.toString()]);
+      },true);
+    }
+  });
   const [moved,released] = ps('drag',point.join(',')).split(/\r?\n/).map(line=>rect(JSON.parse(line)));
+  console.log('Drag trace',JSON.stringify(await page.evaluate(()=>window.dragTrace.slice(0,20))));
   check('Physical drag and release', moved[0]<l-50 && moved[0]===released[0],{l,moved,released});
   await app.evaluate(({BrowserWindow,screen})=>{
     const mini = BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Plastinka mini');

@@ -127,6 +127,7 @@ function create() {
     child.on('always-on-top-changed', (e, on) => { if (!on) setTimeout(top, 50); });
     child.on('blur', top); child.on('show', top);
     child.setIgnoreMouseEvents(true, { forward: true });
+    child.clickThrough = true;
     let fit;
     const scheduleFit = () => {
       clearTimeout(fit);
@@ -142,8 +143,15 @@ function create() {
       if (!child.isVisible()) child.showInactive();
       if (!child.isAlwaysOnTop()) top();
       child.moveTop();
+      // Windows can stop forwarding mousemove after click-through is unlocked.
+      // Recheck hit testing only inside the mini, never move it from this timer.
+      if (process.platform === 'win32' && child.clickThrough && !child.locked && !drag) {
+        const c = screen.getCursorScreenPoint(), b = child.getBounds();
+        const x = c.x - b.x, y = c.y - b.y;
+        if (x >= 0 && y >= 0 && x < b.width && y < b.height) send('mini-hover', x, y);
+      }
       const background = process.platform === 'win32' && win && !win.isDestroyed() && !win.isFocused();
-      keep = setTimeout(recover, background ? 40 : 700);
+      keep = setTimeout(recover, background ? 40 : 150);
     };
     recover();
     child.on('closed', () => {
@@ -160,7 +168,13 @@ function create() {
 
 ipcMain.on('mini-opened', () => { if (win && !win.isVisible()) makeTray(); });
 ipcMain.on('mini-closed', () => {});
-ipcMain.on('mini-ignore', (e, ignore, forward) => { if (mini && !mini.isDestroyed()) mini.setIgnoreMouseEvents(!!ignore, ignore ? { forward: !!forward } : undefined); });
+ipcMain.on('mini-ignore', (e, ignore, forward) => {
+  if (!mini || mini.isDestroyed() || e.sender !== win?.webContents) return;
+  mini.clickThrough = !!ignore;
+  mini.locked = ignore && !forward;
+  if (mini.locked) drag = null;
+  mini.setIgnoreMouseEvents(!!ignore, ignore ? { forward: !!forward } : undefined);
+});
 // Only move in response to captured pointer motion. A missing pointerup must
 // never leave a cursor polling loop running over another application.
 let drag = null;
@@ -172,6 +186,7 @@ ipcMain.on('mini-drag', (e, action) => {
     return;
   }
   const cursor = screen.getCursorScreenPoint();
+  if (mini.locked) return;
   if (action === 'start') {
     const b = mini.getBounds();
     drag = { dx: cursor.x - b.x, dy: cursor.y - b.y };
