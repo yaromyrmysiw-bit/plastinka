@@ -11,5 +11,9 @@ contextBridge.exposeInMainWorld('plastinkaNative', {
   setPlaying: v => ipcRenderer.send('playing', v),
   onKeysFailed: cb => ipcRenderer.on('global-keys-failed', (e, l) => cb(l)),
   onUpdate: cb => ipcRenderer.on('update', (e, url) => cb(url)),
-  onOpenFiles: cb => ipcRenderer.on('open-files', (e, list) => cb(list))
+  onOpenFiles: cb => {
+    for (const event of ['audio-start', 'audio-chunk', 'audio-end', 'audio-error']) {
+      ipcRenderer.on(event, (_, value) => cb(event, value));
+    }
+  }
 });

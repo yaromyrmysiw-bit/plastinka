@@ -14,11 +14,27 @@ let win = null, mini = null, pending = [], tray = null, quitting = false, playin
 const BUILD = (() => { try { return require('./build.json').n | 0; } catch (e) { return 0; } })();
 
 function filesFrom(argv) { return argv.slice(1).filter(a => AUDIO.test(a) && fs.existsSync(a)); }
+let imports = Promise.resolve();
 function sendFiles(paths) {
   if (!paths.length) return;
   if (!win || win.webContents.isLoading()) { pending.push(...paths); return; }
-  const list = paths.map(p => { const ext = path.extname(p).slice(1).toLowerCase(); return { name: path.basename(p), type: MIME[ext] || '', data: fs.readFileSync(p) }; });
-  win.webContents.send('open-files', list);
+  // Bound IPC messages even for large mixes opened from Explorer.
+  const target = win.webContents;
+  for (const file of paths) {
+    imports = imports.then(async () => {
+      const ext = path.extname(file).slice(1).toLowerCase();
+      const stat = await fs.promises.stat(file);
+      if (!stat.isFile() || !MIME[ext]) return;
+      target.send('audio-start', { name: path.basename(file), type: MIME[ext], lastModified: Math.trunc(stat.mtimeMs) });
+      for await (const chunk of fs.createReadStream(file, { highWaterMark: 1024 * 1024 })) {
+        target.send('audio-chunk', chunk);
+      }
+      target.send('audio-end');
+    }).catch(err => {
+      if (!target.isDestroyed()) target.send('audio-error');
+      log('Audio import failed', err.message);
+    });
+  }
 }
 
 // keep a window fully on a connected screen (monitor unplugged, resolution or scaling changed)
@@ -93,7 +109,7 @@ function create() {
           frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, thickFrame: false,
           alwaysOnTop: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
           // never steals focus from a game or another program; stays out of Alt+Tab and the taskbar
-          skipTaskbar: true, show: false, title: 'Plastinka mini',
+          focusable: false, skipTaskbar: true, show: false, title: 'Plastinka mini',
           webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, backgroundThrottling: false }
         }
       };
@@ -114,8 +130,8 @@ function create() {
     setTimeout(() => onScreen(child), 400);
     // full-screen games and Alt+Tab can push other windows down: keep putting the mini player back on top
     // games that force themselves on top: keep re-raising (no focus change) so we stay above them
-    const keep = setInterval(() => { if (child.isDestroyed() || !child.isVisible()) return; if (!child.isAlwaysOnTop()) top(); child.moveTop(); }, 700);
-    child.on('closed', () => { clearInterval(keep); mini = null; });
+    const keep = setInterval(() => { if (quitting || child.isDestroyed()) return; if (!child.isVisible()) child.showInactive(); if (!child.isAlwaysOnTop()) top(); child.moveTop(); }, 700);
+    child.on('closed', () => { clearInterval(keep); if (mini === child) { if (drag) { clearTimeout(drag.cap); clearInterval(drag.t); } drag = null; mini = null; } });
   });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } });
   win.on('closed', () => { log('main window closed'); win = null; if (mini) mini.close(); });
@@ -129,15 +145,15 @@ ipcMain.on('mini-ignore', (e, ignore, forward) => { if (mini && !mini.isDestroye
 // dragging the mini player: follow the real cursor position (robust on any DPI / multi-monitor)
 let drag = null;
 ipcMain.on('mini-drag', (e, on) => {
-  if (drag) { clearInterval(drag.t); drag = null; if (mini && !mini.isDestroyed()) onScreen(mini); }
+  if (drag) { clearTimeout(drag.cap); clearInterval(drag.t); drag = null; if (mini && !mini.isDestroyed()) onScreen(mini); }
   if (!on || !mini || mini.isDestroyed()) return;
   const c0 = screen.getCursorScreenPoint(), b0 = mini.getBounds();
   drag = { t: setInterval(() => {
-    if (!mini || mini.isDestroyed()) { clearInterval(drag.t); drag = null; return; }
+    if (!mini || mini.isDestroyed()) { clearTimeout(drag.cap); clearInterval(drag.t); drag = null; return; }
     const c = screen.getCursorScreenPoint(); const b = mini.getBounds();
     mini.setBounds({ x: b0.x + c.x - c0.x, y: b0.y + c.y - c0.y, width: b.width, height: b.height });
   }, 8) };
-  drag.cap = setTimeout(() => { if (drag) { clearInterval(drag.t); drag = null; } }, 20000);
+  drag.cap = setTimeout(() => { if (drag) { clearTimeout(drag.cap); clearInterval(drag.t); drag = null; } }, 20000);
 });
 ipcMain.on('mini-move', (e, x, y) => { if (mini && !mini.isDestroyed()) { const b = mini.getBounds(); mini.setBounds({ x: Math.round(x), y: Math.round(y), width: b.width, height: b.height }); } });
 // shortcuts that work everywhere (games, other programs, the mini player)

@@ -17,10 +17,26 @@ const above = (list, a, b) => { const A = list.find(w => w.title === a), B = lis
 
 (async () => {
   const app = await _electron.launch({ executablePath: EXE, args: [] });
+  R.memory = [];
+  let phase = 'startup';
+  const sample = async () => {
+    const processes = await app.evaluate(({ app }) => app.getAppMetrics().map(p => ({
+      type: p.type, pid: p.pid, kib: p.memory.privateBytes, resident: p.memory.workingSetSize
+    })));
+    const bytes = 1024 * processes.reduce((sum, p) => sum + p.kib, 0);
+    R.memory.push({ phase, at: Date.now(), bytes, processes });
+  };
   const page = await app.firstWindow();
+  await sample();
+  const monitor = setInterval(() => sample().catch(e => errs.push(String(e))), 500);
   const errs = []; page.on('pageerror', e => errs.push(e.message));
-  await sleep(5000);
+  await sleep(10000);
+  await sample();
+  phase = 'playback';
   await page.evaluate(() => { if (Plastinka.s.miniLock) Plastinka.setMiniLock(false); Plastinka.play(1); Plastinka.setMini('vinyl'); });
+  await page.waitForFunction(() => Plastinka.playing);
+  await sleep(3000);
+  phase = 'mini';
   const wp = app.waitForEvent('window'); await page.evaluate(() => Plastinka.openPiP()); await wp; await sleep(2500);
 
   let L = wins(); R.start = L;
@@ -63,6 +79,20 @@ const above = (list, a, b) => { const A = list.find(w => w.title === a), B = lis
   await sleep(1500); L = wins();
   check('second launch exits quietly', code === 0 && !L.some(w => /^Error$/i.test(w.title) || /JavaScript error/i.test(w.title)), { code, ms: Date.now() - t0, titles: L.map(w => w.title).slice(0, 10) });
 
+  phase = 'import';
+  await page.evaluate(() => {
+    const n = 44100 * 2 * 120;
+    const a = new ArrayBuffer(44 + n), v = new DataView(a);
+    for (let [i, str] of [[0,'RIFF'], [8,'WAVEfmt '], [36,'data']])
+      for (const c of str) v.setUint8(i++, c.charCodeAt(0));
+    for (const [i,x] of [[4,n+36],[16,16],[20,65537],[24,44100],[28,88200],[32,1048578],[40,n]])
+      v.setUint32(i,x,true);
+    for (let i=44; i<a.byteLength; i+=2) v.setInt16(i,12000*Math.sin(i/32),true);
+    Plastinka.addFiles(Array.from({length: 5}, (_,i) => new File([a], 'ram-'+i+'.wav', {type:'audio/wav'})));
+  });
+  await page.waitForFunction(() => Plastinka.tracks.filter(t => t.file && t.state === 'ready').length >= 5, null, {timeout: 90000});
+  await sample();
+  phase = 'soak';
   // stability: keep running and playing for a few minutes
   const mins = +(process.env.SOAK_MIN || 4);
   for (let i = 1; i <= mins * 2; i++) {
@@ -77,6 +107,14 @@ const above = (list, a, b) => { const A = list.find(w => w.title === a), B = lis
   const last = R['soak' + mins * 2] || {};
   check('still running after ' + mins + ' min', last.alive && last.miniOpen, last);
   check('mini still topmost after ' + mins + ' min', last.mini && last.mini.topmost, last.mini);
+  clearInterval(monitor);
+  await sample();
+  for (const name of ['startup','playback','mini','import','soak']) {
+    const rows = R.memory.filter(m => m.phase === name);
+    const peak = Math.max(...rows.map(m => m.bytes));
+    console.log('RAM', name, 'peak MB', Math.round(peak/1e6), 'last MB', Math.round(rows.at(-1)?.bytes/1e6));
+    check(name + ' private memory under 1 GB', peak > 0 && peak < 1e9);
+  }
   shot('5-after-soak');
   check('no page errors', errs.length === 0, errs.slice(0, 5));
 
@@ -85,5 +123,6 @@ const above = (list, a, b) => { const A = list.find(w => w.title === a), B = lis
   await app.close().catch(() => {});
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(R, null, 2));
   const failed = R.checks.filter(c => !c.ok).map(c => c.name);
+  if (failed.length) process.exitCode = 1;
   console.log(failed.length ? 'FAILED: ' + failed.join('; ') : 'ALL PASSED');
 })().catch(e => { console.error(e); fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(Object.assign(R, { crash: String(e.stack || e) }), null, 2)); process.exit(1); });

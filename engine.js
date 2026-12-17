@@ -523,7 +523,7 @@ function detectBPM(buf) {
 }
 let decCtx = null;
 async function decode(ab) {
-  decCtx = decCtx || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
+  decCtx = decCtx || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 22050);
   return await decCtx.decodeAudioData(ab);
 }
 
@@ -555,7 +555,7 @@ function energyOf(t, buf) {
   return clamp(Math.round((0.45 * loud + 0.35 * tempo + 0.2 * bright) * 10), 1, 10);
 }
 const moodOf = (e, minor) => e <= 3 ? 'calm' : e <= 5 ? 'chill' : e <= 7 ? 'groovy' : e <= 8 ? 'energetic' : 'intense';
-function analyseMore(t, buf) { try { t.key = detectKey(buf); } catch (e) { t.key = null; } t.energy = energyOf(t, buf); t.mood = moodOf(t.energy, t.key && t.key.minor); }
+function analyseMore(t, buf) { try { t.musicalKey = detectKey(buf); } catch (e) { t.musicalKey = null; } t.energy = energyOf(t, buf); t.mood = moodOf(t.energy, t.musicalKey && t.musicalKey.minor); }
 const camCompat = (a, b) => { if (!a || !b) return null; const na = parseInt(a.cam), nb = parseInt(b.cam), la = a.cam.slice(-1), lb = b.cam.slice(-1), d = Math.min((na - nb + 12) % 12, (nb - na + 12) % 12); return (la === lb && d <= 1) || (na === nb); };
 const tempoRatio = (a, b) => { if (!a.bpm || !b.bpm) return null; let r = b.bpm / a.bpm; while (r > 1.45) r /= 2; while (r < 0.69) r *= 2; return r; };
 
@@ -563,7 +563,7 @@ const tempoRatio = (a, b) => { if (!a.bpm || !b.bpm) return null; let r = b.bpm 
 function planFor(a, b) {
   const base = { type: E.s.xfade ? 'Blend' : 'Gapless', sec: E.s.xfade, why: '' };
   if (!a || !b || !E.s.smart) return base;
-  const r = tempoRatio(a, b), dt = r ? Math.abs(r - 1) : 1, ok = camCompat(a.key, b.key), de = (b.energy || 5) - (a.energy || 5), bpm = (a.bpm || 120) * (1 + E.s.pitch / 100), bar = 240 / bpm;
+  const r = tempoRatio(a, b), dt = r ? Math.abs(r - 1) : 1, ok = camCompat(a.musicalKey, b.musicalKey), de = (b.energy || 5) - (a.energy || 5), bpm = (a.bpm || 120) * (1 + E.s.pitch / 100), bar = 240 / bpm;
   if (dt <= 0.08) { const bars = ok ? 16 : 8; return { type: ok ? 'Long blend' : 'Blend', sec: clamp(bars * bar, 4, 24), match: true, why: [dt <= 0.02 ? 'tempo match' : '', ok ? 'keys match' : ''].filter(Boolean).join(' · ') || 'tempo match' }; }
   if (de <= -2) return { type: 'Echo out', sec: 4, echo: true, why: 'energy drop' };
   return { type: 'Quick cut', sec: Math.max(0.4, Math.min(2 * bar, 1.2)), why: 'tempo jump' };
@@ -572,7 +572,7 @@ E.planNext = () => { const n = nextIndex(true); return n == null ? null : planFo
 function smartPick() {
   if (!E.s.smart || !E.s.shuffle || !E.cur || E.uq.length) return;
   const from = E.pos + 1, win = E.order.slice(from, from + 12); if (win.length < 2) return;
-  const sc = i => { const t = E.tracks[i], r = tempoRatio(E.cur, t), ok = camCompat(E.cur.key, t.key); return (r ? 1 - Math.min(1, Math.abs(r - 1) * 5) : 0.3) * 2 + (ok ? 1.5 : ok === false ? 0 : 0.6) + (1 - Math.abs((t.energy || 5) - (E.cur.energy || 5)) / 9); };
+  const sc = i => { const t = E.tracks[i], r = tempoRatio(E.cur, t), ok = camCompat(E.cur.musicalKey, t.musicalKey); return (r ? 1 - Math.min(1, Math.abs(r - 1) * 5) : 0.3) * 2 + (ok ? 1.5 : ok === false ? 0 : 0.6) + (1 - Math.abs((t.energy || 5) - (E.cur.energy || 5)) / 9); };
   let bi = 0, bs = -1; win.forEach((i, k) => { const v = sc(i); if (v > bs) { bs = v; bi = k; } });
   if (bi) { const tmp = E.order[from]; E.order[from] = E.order[from + bi]; E.order[from + bi] = tmp; }
 }
@@ -655,6 +655,7 @@ E.addFiles = files => {
   audio.forEach(f => {
     const base = f.name.replace(/\.[^.]+$/, '').replace(/^\d+[\s._-]+/, ''), m = base.split(/\s+[-–]\s+/), dir = dirOf(f), folder = dir.split('/').pop() || '';
     const t = addTrack({ key: 'f:' + f.name + ':' + f.size + ':' + f.lastModified, file: f, url: URL.createObjectURL(f), title: m.length > 1 ? m.slice(1).join(' - ') : base, artist: m.length > 1 ? m[0] : 'Unknown artist', album: folder, folder, dirCover: imgs[dir] || null, lrcFile: lrcs[pathOf(f).replace(/\.[^.]+$/, '').toLowerCase()] || null, cover: genLabel(m.length > 1 ? m.slice(1).join(' - ') : base, m.length > 1 ? m[0] : folder, folder || f.name), state: 'analysing' });
+    persist(t);
     queue = queue.then(() => analyse(t));
   });
   if (audio.length) {
@@ -666,7 +667,25 @@ E.addFiles = files => {
 };
 async function analyse(t) {
   try {
-    const ab = await t.file.arrayBuffer(), u = new Uint8Array(ab);
+    if (!E.tracks.includes(t)) return;
+    // Streaming playback still works for long mixes. Avoid decoding them entirely into RAM.
+    const probe = new Audio();
+    probe.preload = 'metadata';
+    t.duration = await new Promise(resolve => {
+      const finish = () => {
+        clearTimeout(timer);
+        probe.onloadedmetadata = probe.onerror = null;
+        resolve(Number.isFinite(probe.duration) ? probe.duration : 0);
+        probe.removeAttribute('src');
+        probe.load();
+      };
+      const timer = setTimeout(finish, 8000);
+      probe.onloadedmetadata = probe.onerror = finish;
+      probe.src = t.url;
+    });
+    const skip = !t.duration || t.duration > 600 || t.file.size > 64 * 1024 ** 2;
+    const source = skip ? t.file.slice(0, 2 * 1024 ** 2) : t.file;
+    const ab = await source.arrayBuffer(), u = new Uint8Array(ab);
     const tags = readID3(u) || readFLAC(u) || (/m4a|mp4|aac/i.test(t.file.name) || t.file.type.includes('mp4') ? readMP4(u) : null) || {};
     if (tags.title) t.title = tags.title; if (tags.artist) t.artist = tags.artist; if (tags.album) t.album = tags.album;
     if (!(tags.pic && tags.pic.size > 100) && t.dirCover) { t.coverBlob = t.dirCover; t.cover = URL.createObjectURL(t.dirCover); }
@@ -674,8 +693,10 @@ async function analyse(t) {
     if (t.lrcFile) { try { t.lyrics = parseLRC(await t.lrcFile.text()); } catch (e) {} }
     if (tags.pic && tags.pic.size > 100) { t.coverBlob = tags.pic; t.cover = URL.createObjectURL(tags.pic); }
     E.emit('list');
-    const buf = await decode(ab);
-    t.duration = buf.duration; t.peaks = peaksOf(buf); t.rmsDb = t.peaks.db; const det = detectBPM(buf); t.bpm = tags.bpm > 40 && tags.bpm < 250 ? tags.bpm : det.bpm; t.offset = det.offset; analyseMore(t, buf);
+    if (!skip) {
+      const buf = await decode(ab);
+      t.duration = buf.duration; t.peaks = peaksOf(buf); t.rmsDb = t.peaks.db; const det = detectBPM(buf); t.bpm = tags.bpm > 40 && tags.bpm < 250 ? tags.bpm : det.bpm; t.offset = det.offset; analyseMore(t, buf);
+    } else t.streamingOnly = !!t.duration;
   } catch (e) { console.warn('analyse failed', t.title, e); }
   t.state = 'ready'; persist(t);
   if (E.cur === t) mediaSession();
@@ -786,7 +807,7 @@ async function loadDemos(n) {
   const list = DEMOS.slice(0, n || DEMOS.length);
   const placeholders = list.map(sp => addTrack({ key: 'demo:' + sp.title, title: sp.title, artist: sp.artist, album: sp.album, url: '', cover: genCover(sp.title, sp.pal), demo: true, state: 'pressing' }));
   const pending = list.map((sp, i) => [sp, placeholders[i]]);
-  /* three presses at once (offline rendering runs off the main thread); the record someone clicked goes first */
+  /* one render at a time (offline rendering runs off the main thread); the record someone clicked goes first */
   const worker = async () => {
     while (pending.length) {
       let k = pending.findIndex(([, t]) => t === E.waiting); if (k < 0) k = 0;
@@ -794,12 +815,12 @@ async function loadDemos(n) {
       try {
         const buf = await renderDemo(sp, 48);
         t.url = URL.createObjectURL(wav(buf)); t.duration = buf.duration; t.peaks = peaksOf(buf); t.rmsDb = t.peaks.db;
-        t.bpm = sp.bpm; t.offset = 0; analyseMore(t, buf); t.knownKey = keyInfo(sp.root % 12, sp.minor); t.key = t.knownKey;
+        t.bpm = sp.bpm; t.offset = 0; analyseMore(t, buf); t.knownKey = keyInfo(sp.root % 12, sp.minor); t.musicalKey = t.knownKey;
       } catch (e) { console.warn('demo failed', e); }
       t.state = 'ready'; E.emit('list'); E.emit('state');
     }
   };
-  await Promise.all([worker(), worker(), worker()]);
+  await worker();
   E.emit('demos');
   restorePosition();
 }
@@ -817,7 +838,7 @@ E.lib = LIB;
 const idb = (() => {
   let dbp;
   const open = () => dbp || (dbp = new Promise((res, rej) => { try { const r = indexedDB.open('plastinka', 1); r.onupgradeneeded = () => r.result.createObjectStore('tracks', { keyPath: 'key' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
-  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('tracks', mode); const r = fn(t.objectStore('tracks')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('tracks', mode); const r = fn(t.objectStore('tracks')); t.onabort = () => rej(t.error); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
   return { all: () => tx('readonly', s => s.getAll()), put: v => tx('readwrite', s => s.put(v)), del: k => tx('readwrite', s => s.delete(k)) };
 })();
 let toastEl, toastT;
@@ -853,14 +874,15 @@ E.unqueue = i => { E.uq = E.uq.filter(x => x !== i); E.emit('lib'); E.emit('stat
 E.playFrom = (list, i, name) => { E.pctx = list.slice(); E.ctxName = name || 'All tracks'; rebuildOrder(); return E.play(i); };
 function pushRecent(t) { LIB.recent = [t.key, ...LIB.recent.filter(k => k !== t.key)].slice(0, 30); saveLib(); }
 function persist(t) {
-  if (!t.file) return;
-  idb.put({ key: t.key, file: t.file, name: t.file.name, title: t.title, artist: t.artist, album: t.album || '', cover: t.coverBlob || null, duration: t.duration || 0, bpm: t.bpm || null, offset: t.offset || 0, rmsDb: t.rmsDb, key: t.key || null, energy: t.energy || null, mood: t.mood || null, lyrics: t.lyrics || null, max: t.peaks ? t.peaks.max : null, rms: t.peaks ? t.peaks.rms : null, added: t.added || Date.now() }).catch(e => console.warn('save failed', e));
+  if (!t.file || !E.tracks.includes(t)) return;
+  idb.put({ key: t.key, file: t.file, streamingOnly: t.streamingOnly, name: t.file.name, title: t.title, artist: t.artist, album: t.album || '', cover: t.coverBlob || null, duration: t.duration || 0, bpm: t.bpm || null, offset: t.offset || 0, rmsDb: t.rmsDb, musicalKey: t.musicalKey || null, energy: t.energy || null, mood: t.mood || null, lyrics: t.lyrics || null, max: t.peaks ? t.peaks.max : null, rms: t.peaks ? t.peaks.rms : null, added: t.added || Date.now() }).catch(e => { console.warn('save failed', e); toast('Library save failed. Check free disk space.'); });
 }
 async function restore() {
-  let recs = []; try { recs = await idb.all() || []; } catch (e) { return; }
+  let recs = []; try { recs = await idb.all() || []; } catch (e) { toast('Could not open saved library'); return; }
   recs.sort((a, b) => a.added - b.added).forEach(r => {
-    const t = addTrack({ key: r.key, file: r.file, url: URL.createObjectURL(r.file), title: r.title, artist: r.artist, album: r.album, coverBlob: r.cover, cover: r.cover ? URL.createObjectURL(r.cover) : genLabel(r.title, r.artist !== 'Unknown artist' ? r.artist : r.album, (r.album || '') + r.title), duration: r.duration, bpm: r.bpm, offset: r.offset, added: r.added, rmsDb: r.rmsDb, key: r.key, energy: r.energy, mood: r.mood, lyrics: r.lyrics, peaks: r.max ? { max: r.max, rms: r.rms } : null, state: r.max ? 'ready' : 'analysing' });
-    if (!r.max) queue = queue.then(() => analyse(t));
+    if (E.tracks.some(t => t.key === r.key)) return;
+    const t = addTrack({ key: r.key, file: r.file, url: URL.createObjectURL(r.file), title: r.title, artist: r.artist, album: r.album, coverBlob: r.cover, cover: r.cover ? URL.createObjectURL(r.cover) : genLabel(r.title, r.artist !== 'Unknown artist' ? r.artist : r.album, (r.album || '') + r.title), duration: r.duration, bpm: r.bpm, offset: r.offset, added: r.added, rmsDb: r.rmsDb, musicalKey: r.musicalKey, energy: r.energy, mood: r.mood, lyrics: r.lyrics, peaks: r.max ? { max: r.max, rms: r.rms } : null, state: r.max || r.streamingOnly ? 'ready' : 'analysing' });
+    if (!r.max && !r.streamingOnly) queue = queue.then(() => analyse(t));
   });
 }
 
@@ -914,7 +936,7 @@ function libRow(t, i) {
     <span class="pl-thumb"><img src="${esc(t.cover)}" alt=""><span class="pl-eq"><i></i><i></i><i></i></span></span>
     <span class="pl-meta"><b>${esc(t.title)}</b><span>${esc(t.state === 'pressing' ? 'Pressing record…' : t.artist)}</span></span>
     <button class="pl-like${liked ? ' on' : ''}" data-like aria-pressed="${liked}" aria-label="${liked ? 'Remove from' : 'Add to'} Liked Songs">${icon('Heart', 17)}</button>
-    <span class="pl-bpm">${t.bpm ? Math.round(t.bpm) + (t.key ? ' · ' + t.key.cam : '') : t.state === 'analysing' ? '…' : ''}</span>
+    <span class="pl-bpm">${t.bpm ? Math.round(t.bpm) + (t.musicalKey ? ' · ' + t.musicalKey.cam : '') : t.state === 'analysing' ? '…' : ''}</span>
     <span class="pl-dur">${t.duration ? fmt(t.duration) : ''}</span>
     <button class="pl-more" data-more aria-label="More options for ${esc(t.title)}">${icon('Ellipsis', 18)}</button>
   </li>`;
@@ -1036,7 +1058,7 @@ function dialog(html, cls) {
 E.info = i => {
   const t = E.tracks[i]; if (!t) return;
   const f = t.file, ext = f ? f.name.split('.').pop().toUpperCase() : 'WAV (generated)', kb = f ? f.size / 1024 : 0;
-  const rows = [['Title', t.title], ['Artist', t.artist], ['Album', t.album || '—'], ['Format', ext], ['File', f ? (f._path || f.webkitRelativePath || f.name) : 'Generated in the browser'], ['Size', f ? (kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB') : '—'], ['Duration', t.duration ? fmt(t.duration) : '—'], ['Bitrate', f && t.duration ? Math.round(f.size * 8 / t.duration / 1000) + ' kbps (average)' : '—'], ['Tempo', t.bpm ? Math.round(t.bpm) + ' BPM' : '—'], ['Key', t.key ? t.key.name + ' (' + t.key.cam + ')' : '—'], ['Energy', t.energy ? t.energy + ' / 10' : '—'], ['Mood', t.mood ? tr(t.mood) : '—'], ['Loudness', t.rmsDb != null ? t.rmsDb.toFixed(1) + ' dB RMS' : '—'], ['Lyrics', t.lyrics ? t.lyrics.length + ' synced lines (.lrc)' : 'None'], ['Liked', E.isLiked(t) ? 'Yes' : 'No']];
+  const rows = [['Title', t.title], ['Artist', t.artist], ['Album', t.album || '—'], ['Format', ext], ['File', f ? (f._path || f.webkitRelativePath || f.name) : 'Generated in the browser'], ['Size', f ? (kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB') : '—'], ['Duration', t.duration ? fmt(t.duration) : '—'], ['Bitrate', f && t.duration ? Math.round(f.size * 8 / t.duration / 1000) + ' kbps (average)' : '—'], ['Tempo', t.bpm ? Math.round(t.bpm) + ' BPM' : '—'], ['Key', t.musicalKey ? t.musicalKey.name + ' (' + t.musicalKey.cam + ')' : '—'], ['Energy', t.energy ? t.energy + ' / 10' : '—'], ['Mood', t.mood ? tr(t.mood) : '—'], ['Loudness', t.rmsDb != null ? t.rmsDb.toFixed(1) + ' dB RMS' : '—'], ['Lyrics', t.lyrics ? t.lyrics.length + ' synced lines (.lrc)' : 'None'], ['Liked', E.isLiked(t) ? 'Yes' : 'No']];
   dialog(`<div class="pl-info-h"><img src="${esc(t.cover)}" alt=""><div><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></div></div><table class="pl-info">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>`);
 };
 
@@ -1470,8 +1492,8 @@ const TEXT = {
   origBpm: d => d.track && d.track.bpm ? d.track.bpm.toFixed(1) : '—',
   pitch: () => (E.s.pitch > 0 ? '+' : E.s.pitch < 0 ? '−' : '±') + Math.abs(E.s.pitch).toFixed(Math.abs(E.s.pitch) >= 50 ? 0 : 1) + '%',
   prange: () => tr('Range') + ' ' + ((E.s.pitchRange || 16) === 300 ? '+300%' : '±' + (E.s.pitchRange || 16) + '%'),
-  key: d => d.track && d.track.key ? d.track.key.cam + ' · ' + d.track.key.name : '—',
-  cam: d => d.track && d.track.key ? d.track.key.cam : '—',
+  key: d => d.track && d.track.musicalKey ? d.track.musicalKey.cam + ' · ' + d.track.musicalKey.name : '—',
+  cam: d => d.track && d.track.musicalKey ? d.track.musicalKey.cam : '—',
   energy: d => d.track && d.track.energy ? tr('Energy') + ' ' + d.track.energy + '/10' : '',
   mood: d => d.track && d.track.mood ? tr(d.track.mood) : '',
   plan: () => { const p = E.planNext(); return p ? tr(p.type) + (p.why ? ' · ' + p.why.split(' · ').map(tr).join(' · ') : '') + (p.sec ? ' · ' + Math.round(p.sec) + ' s' : '') : '—'; },
@@ -1810,6 +1832,7 @@ function openNativeMini() {
     return !!el.closest('.pl-mini') || mm.contains(el);
   };
   const setIgn = v => { if (v === ign) return; ign = v; try { NAT.miniIgnore(v, !E.s.miniLock); } catch (e) {} };
+  w._cancelDrag = () => { endMv(); end(); };
   w._solid = solid; w._setIgn = setIgn;
   doc.addEventListener('mousemove', e => setIgn(!solid(e.clientX, e.clientY)));
   doc.addEventListener('mouseleave', () => { if (!rz && !mv) setIgn(true); });
@@ -1829,7 +1852,9 @@ function openNativeMini() {
   new w.ResizeObserver(() => fitNative(w)).observe(m);
   requestAnimationFrame(() => fitNative(w)); setTimeout(() => fitNative(w), 300);
   w.addEventListener('pagehide', () => { if (E.pip === w) E.pip = null; document.body.classList.remove('pl-collapsed'); try { NAT.miniClosed(); } catch (e) {} E.emit('state'); });
-  addEventListener('beforeunload', () => { try { w.close(); } catch (e) {} });
+  f.addEventListener('lostpointercapture', endMv);
+  f.addEventListener('lostpointercapture', end);
+  w.addEventListener('pagehide', endMv, { once: true });
   doc.body.classList.toggle('pl-locked', !!E.s.miniLock);
   try { NAT.miniOpened(); } catch (e) {}
   E.emit('state');
@@ -1838,7 +1863,7 @@ function openNativeMini() {
 /* lock = the mini player ignores the mouse completely (for games with a hidden, captured cursor) */
 E.setMiniLock = on => {
   E.s.miniLock = !!on; save();
-  const w = E.pip; if (w && w._native) { w.document.body.classList.toggle('pl-locked', E.s.miniLock); w._setIgn && (w._setIgn(null), w._setIgn(true)); }
+  const w = E.pip; if (w && w._native) { w._cancelDrag?.(); w.document.body.classList.toggle('pl-locked', E.s.miniLock); NAT.miniIgnore(true, !E.s.miniLock); w._setIgn(true); }
   toast(E.s.miniLock ? tr('Mini player locked: clicks pass through') : tr('Mini player unlocked'));
   E.emit('state');
 };
@@ -1856,7 +1881,18 @@ if (NAT) {
   NAT.onKeysFailed && NAT.onKeysFailed(l => toast(tr('These shortcuts are used by another program') + ': ' + l.join(', ').replace(/Control/g, 'Ctrl')));
   NAT.onUpdate && NAT.onUpdate(() => toast(tr('A new version of Plastinka is available')));
 }
-if (NAT && NAT.onOpenFiles) NAT.onOpenFiles(list => { const fs = list.map(x => new File([x.data], x.name, { type: x.type || '' })); E.addFiles(fs); });
+if (NAT && NAT.onOpenFiles) {
+  let info, parts;
+  NAT.onOpenFiles((event, value) => {
+    if (event === 'audio-start') { info = value; parts = []; }
+    if (event === 'audio-chunk' && parts) parts.push(new Blob([value]));
+    if (event === 'audio-error') { parts = null; toast('Could not read audio file'); }
+    if (event === 'audio-end' && parts) {
+      E.addFiles([new File(parts, info.name, info)]);
+      parts = null;
+    }
+  });
+}
 
 /* mini player: Document Picture-in-Picture where supported, floating card otherwise */
 function makeMini(doc) {
@@ -1953,8 +1989,8 @@ E.collapse = on => {
     f.addEventListener('pointermove', e => {
       if (!mode) return;
       if (mode === 'move') { f.style.left = clamp(ox + e.clientX - sx, 8, innerWidth - f.offsetWidth - 8) + 'px'; f.style.top = clamp(oy + e.clientY - sy, 8, innerHeight - f.offsetHeight - (E.s.miniType === 'vinyl' ? 80 : 44)) + 'px'; }
-      else if (mode === 'size') { const t = E.s.miniType || 'bar', w = clamp(ow + Math.max(e.clientX - sx, t === 'bar' ? -9e9 : e.clientY - sy), MINI[t].min, Math.min(MINI[t].max, innerWidth - ox - 8)); f.style.width = w + 'px'; }
-      else { const t = E.s.miniType || 'bar', w = clamp(ow + Math.max(sx - e.clientX, t === 'bar' ? -9e9 : e.clientY - sy), MINI[t].min, Math.min(MINI[t].max, ox + ow - 8)); f.style.width = w + 'px'; f.style.left = (ox + ow - w) + 'px'; }
+      else if (mode === 'size') { const t = E.s.miniType || 'bar', w = clamp(ow + Math.max(e.clientX - sx, t === 'bar' ? -9e9 : sy - e.clientY), MINI[t].min, Math.min(MINI[t].max, innerWidth - ox - 8)); f.style.width = w + 'px'; }
+      else { const t = E.s.miniType || 'bar', w = clamp(ow + Math.max(sx - e.clientX, t === 'bar' ? -9e9 : sy - e.clientY), MINI[t].min, Math.min(MINI[t].max, ox + ow - 8)); f.style.width = w + 'px'; f.style.left = (ox + ow - w) + 'px'; }
     });
     const end = () => { if (mode === 'size' || mode === 'sizeL') { const t = E.s.miniType || 'bar'; E.s.miniW = Object.assign({}, E.s.miniW, { [t]: Math.round(f.getBoundingClientRect().width) }); save(); } mode = null; f.classList.remove('is-drag'); };
     f.addEventListener('pointerup', end); f.addEventListener('pointercancel', end);
@@ -2018,7 +2054,7 @@ const css = `
 .pl-mini[data-type=vinyl] .pl-gripbar{top:calc(100% + 40px)}
 .pl-pip .pl-gripbar{display:none}
 .pl-mini .pl-grab{cursor:grab}
-.pl-rz{position:absolute;bottom:-4px;width:26px;height:26px;opacity:0;transition:opacity .15s;touch-action:none;z-index:3;border-radius:8px;background:var(--panel,var(--c1,var(--bg)));box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 15%,transparent)}
+.pl-rz{position:absolute;top:-4px;width:26px;height:26px;opacity:0;transition:opacity .15s;touch-action:none;z-index:3;border-radius:8px;background:var(--panel,var(--c1,var(--bg)));box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 15%,transparent)}
 .pl-rz::after{content:"";position:absolute;inset:6px;background:linear-gradient(135deg,#0000 45%,currentColor 45% 55%,#0000 55% 70%,currentColor 70% 80%,#0000 80%)}
 .pl-rz.r{right:-4px;cursor:nwse-resize}.pl-rz.l{left:-4px;cursor:nesw-resize}.pl-rz.l::after{transform:scaleX(-1)}
 .pl-float:hover .pl-rz,.pl-float.is-drag .pl-rz{opacity:.9}
@@ -2040,7 +2076,7 @@ const css = `
 .pl-mini[data-type=vinyl]:hover .pl-mini-ctl,.pl-mini[data-type=vinyl]:focus-within .pl-mini-ctl{opacity:1}
 .pl-mini[data-type=vinyl] .pl-mini-ctl .pl-ib{color:#fff}
 .pl-mini[data-type=vinyl] .pl-mini-tools{top:auto;bottom:-6px;right:50%;transform:translateX(50%)}
-.pl-mini[data-type=vinyl] .pl-rz.r{right:4%;bottom:4%}.pl-mini[data-type=vinyl] .pl-rz.l{left:4%;bottom:4%}
+.pl-mini[data-type=vinyl] .pl-rz.r{right:4%;top:4%}.pl-mini[data-type=vinyl] .pl-rz.l{left:4%;top:4%}
 .pl-pip{margin:0;background:var(--panel,var(--bg));height:100vh;overflow:hidden}
 .pl-pip .pl-mini{border-radius:0;box-shadow:none;min-height:100vh}
 .pl-pip .pl-mini[data-type=vinyl]{background:var(--bg);border-radius:0;aspect-ratio:auto;display:grid;place-items:center}
@@ -2185,6 +2221,10 @@ const css = `
 .pl-mini img{-webkit-user-drag:none;pointer-events:none}
 .pl-mini .pl-mini-v:focus,.pl-mini .pl-vinyl:focus,.pl-mini .pl-mini-v *:focus{outline:none}
 .pl-mini ::selection{background:transparent}
+.pl-float .pl-mini:not([data-type=vinyl]){padding-bottom:44px}
+.pl-float .pl-mini:not([data-type=vinyl]) .pl-mini-tools{top:auto;bottom:5px;right:50%;transform:translateX(50%)}
+.pl-float .pl-rz.r{cursor:nesw-resize}
+.pl-float .pl-rz.l{cursor:nwse-resize}
 .pl-native .pl-gripbar{display:none!important}
 .pl-native .pl-mini-v,.pl-native .pl-mini-v *{cursor:grab!important}
 .pl-native .is-drag .pl-mini-v,.pl-native .is-drag .pl-mini-v *{cursor:grabbing!important}
@@ -2275,7 +2315,7 @@ E.boot = opts => {
   addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('pl-drop'); });
   addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('pl-drop'); if (e.dataTransfer) filesFromDrop(e.dataTransfer).then(fs => { if (!E.addFiles(fs) && fs.length) toast('No playable audio in what you dropped'); }); });
   loop(window); watchLang(document); applyLang(document);
-  (async () => { await restore(); if (opts.demo !== false) loadDemos(opts.demos); })();
+  (async () => { await restore(); restorePosition(); if (opts.demo !== false) loadDemos(opts.demos); })();
 };
 
 Object.assign(E, { tonearm, beat: el => beats.add(el), library, libRow, openMenu, icon, THEMES, fmt, esc, bindUI, renderList, renderThemes, vinyl, wave, meter, genCover, active, detectBPM, nextIndex });

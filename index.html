@@ -186,7 +186,7 @@ const screens = () => [0, 1].forEach(i => {
   const img = dk.querySelector('.scr img'); if (t && img.getAttribute('src') !== t.cover) img.src = t.cover;
   set(dk.querySelector('.tt2 b'), t ? t.title : P.tr('Nothing playing')); set(dk.querySelector('.tt2 span'), t ? t.artist : '');
   set(dk.querySelector('.bpm'), t && t.bpm ? (t.bpm * (isNext ? 1 : d.rate)).toFixed(1) : '—');
-  set(dk.querySelector('.key'), t && t.key ? t.key.cam + (t.energy ? ' E' + t.energy : '') : '—');
+  set(dk.querySelector('.key'), t && t.musicalKey ? t.musicalKey.cam + (t.energy ? ' E' + t.energy : '') : '—');
   const st = dk.querySelector('.st'); set(st, P.tr(isLive ? (P.act === i ? 'Live' : 'Fading out') : isNext ? 'Next' : t ? 'Paused' : 'Waiting')); st.className = 'st' + (isLive ? ' live' : '');
   set(dk.querySelector('.tm'), t && !isNext && isFinite(d.el.duration) ? fmt(d.el.currentTime / d.rate) + ' / −' + fmt((d.el.duration - d.el.currentTime) / d.rate) : '');
   const sb = dk.querySelector('.start'), on = isLive && P.act === i && P.playing, ic = on ? 'Pause' : 'Play', lab = P.act === i ? (on ? 'STOP' : 'START') : 'MIX IN';
