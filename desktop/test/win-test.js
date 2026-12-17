@@ -88,6 +88,8 @@ const above = (list, a, b) => { const A = list.find(w => w.title === a), B = lis
   await sleep(1500); L = wins();
   check('second launch exits quietly', code === 0 && !L.some(w => /^Error$/i.test(w.title) || /JavaScript error/i.test(w.title)), { code, ms: Date.now() - t0, titles: L.map(w => w.title).slice(0, 10) });
 
+  try { await require('./modes')({ app, page, ps, wins, shot, sleep, check }); }
+  catch (err) { check('Windows modes test', false, String(err)); }
   phase = 'import';
   await page.evaluate(() => {
     const n = 44100 * 2 * 120;

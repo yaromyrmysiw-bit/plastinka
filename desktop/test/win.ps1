@@ -3,6 +3,28 @@ param([string]$cmd, [string]$arg = '')
 Add-Type -ReferencedAssemblies System.Drawing, System.Windows.Forms @"
 using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
 public class W {
+  [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+  public static void Switch(byte modifier) {
+    keybd_event(modifier,0,0,UIntPtr.Zero);
+    keybd_event(9,0,0,UIntPtr.Zero);
+    System.Threading.Thread.Sleep(100);
+    keybd_event(9,0,2,UIntPtr.Zero);
+    keybd_event(modifier,0,2,UIntPtr.Zero);
+  }
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettings(string name,int mode,IntPtr dev);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettings(IntPtr dev,int flags);
+  public static int Resize(int x,int y) {
+    var dev = Marshal.AllocHGlobal(220);
+    try {
+      Marshal.Copy(new byte[220],0,dev,220);
+      Marshal.WriteInt16(dev,68,220);
+      if (!EnumDisplaySettings(null,-1,dev)) return -99;
+      Marshal.WriteInt32(dev,72,0x180000);
+      Marshal.WriteInt32(dev,172,x);
+      Marshal.WriteInt32(dev,176,y);
+      return ChangeDisplaySettings(dev,0);
+    } finally { Marshal.FreeHGlobal(dev); }
+  }
   public delegate bool EnumProc(IntPtr h, IntPtr p);
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
   [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
@@ -27,6 +49,17 @@ public class W {
 }
 "@
 switch ($cmd) {
+  'resize' {
+    $wh = $arg.Split('x')
+    [W]::Resize([int]$wh[0],[int]$wh[1])
+  }
+  'switch' {
+    for ($i=0; $i -lt 10; $i++) {
+      if ($arg -eq 'alt') { [W]::Switch(18) } else { [W]::Switch(17) }
+      Start-Sleep -Milliseconds 650
+      [W]::List()
+    }
+  }
   'list' { [W]::List() }
   'sample' {
     for ($i = 0; $i -lt 100; $i++) {
