@@ -1857,13 +1857,29 @@ function openNativeMini() {
   f.addEventListener('pointerdown', e => {
     if (e.button !== 0 || e.target.closest('button,input,.pl-rz,.pl-mini-panel,.pl-mini-tools')) return;
     if (!e.target.closest('.pl-gripbar,.pl-mini-v,.pl-mini-meta') && !(E.s.miniType === 'bar' && e.target.closest('.pl-mini'))) return;
-    e.preventDefault(); e.stopPropagation(); f.setPointerCapture(e.pointerId); mv = { sx: e.screenX, sy: e.screenY, wx: w.screenX, wy: w.screenY, nat: !!NAT.miniDrag }; f.classList.add('is-drag'); if (mv.nat) NAT.miniDrag(true);
+    e.preventDefault(); e.stopPropagation(); f.setPointerCapture(e.pointerId);
+    mv = { id: e.pointerId };
+    f.classList.add('is-drag');
+    NAT.miniDrag('start');
   }, true);
-  f.addEventListener('pointermove', e => { if (!mv) return; e.stopPropagation(); if (mv.nat) return; const x = Math.round(mv.wx + e.screenX - mv.sx), y = Math.round(mv.wy + e.screenY - mv.sy); try { NAT.miniMove(x, y); } catch (er) { w.moveTo(x, y); } }, true);
-  const endMv = () => { if (!mv) return; if (mv.nat) NAT.miniDrag(false); mv = null; f.classList.remove('is-drag'); setTimeout(() => { E.s.miniPos = { x: w.screenX, y: w.screenY }; save(); }, 50); };
+  const endMv = () => {
+    if (!mv) return;
+    mv = null;
+    NAT.miniDrag('end');
+    f.classList.remove('is-drag');
+    setTimeout(() => {
+      if (!w.closed && !mv) { E.s.miniPos = { x: w.screenX, y: w.screenY }; save(); }
+    }, 50);
+  };
+  f.addEventListener('pointermove', e => {
+    if (!mv || e.pointerId !== mv.id) return;
+    e.stopPropagation();
+    if (!(e.buttons & 1) || !f.hasPointerCapture(mv.id)) return endMv();
+    NAT.miniDrag('move');
+  }, true);
   f.addEventListener('pointerup', endMv); f.addEventListener('pointercancel', endMv);
   f.addEventListener('pointerdown', e => { const h = e.target.closest('.pl-rz'); if (!h) return; e.preventDefault(); f.setPointerCapture(e.pointerId); rz = { x: e.screenX, w: f.offsetWidth, left: h.classList.contains('l') }; f.classList.add('is-drag'); });
-  f.addEventListener('pointermove', e => { if (!rz) return; const t = E.s.miniType || 'bar', dx = (e.screenX - rz.x) * (rz.left ? -1 : 1); f.style.width = clamp(rz.w + dx, MINI[t].min, MINI[t].max) + 'px'; fitNative(w); });
+  f.addEventListener('pointermove', e => { if (!rz) return; if (!(e.buttons & 1)) return end(); const t = E.s.miniType || 'bar', dx = (e.screenX - rz.x) * (rz.left ? -1 : 1); f.style.width = clamp(rz.w + dx, MINI[t].min, MINI[t].max) + 'px'; fitNative(w); });
   const end = () => { if (!rz) return; rz = null; f.classList.remove('is-drag'); E.s.miniW = E.s.miniW || {}; E.s.miniW[E.s.miniType || 'bar'] = f.offsetWidth; save(); };
   f.addEventListener('pointerup', end); f.addEventListener('pointercancel', end);
   new w.ResizeObserver(() => fitNative(w)).observe(m);
@@ -1871,6 +1887,7 @@ function openNativeMini() {
   w.addEventListener('pagehide', () => { if (E.pip === w) E.pip = null; document.body.classList.remove('pl-collapsed'); try { NAT.miniClosed(); } catch (e) {} E.emit('state'); });
   f.addEventListener('lostpointercapture', endMv);
   f.addEventListener('lostpointercapture', end);
+  w.addEventListener('blur', w._cancelDrag);
   w.addEventListener('pagehide', endMv, { once: true });
   doc.body.classList.toggle('pl-locked', !!E.s.miniLock);
   try { NAT.miniOpened(); } catch (e) {}

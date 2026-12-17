@@ -25,6 +25,8 @@ public class W {
       return ChangeDisplaySettings(dev,0);
     } finally { Marshal.FreeHGlobal(dev); }
   }
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint data, UIntPtr extra);
   public delegate bool EnumProc(IntPtr h, IntPtr p);
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
   [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
@@ -49,6 +51,24 @@ public class W {
 }
 "@
 switch ($cmd) {
+  'drag' {
+    $xy = $arg.Split(',')
+    $x = [int]$xy[0]; $y = [int]$xy[1]
+    [void][W]::SetCursorPos($x,$y)
+    Start-Sleep -Milliseconds 500
+    [W]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+    try {
+      for ($i=1; $i -le 12; $i++) {
+        [void][W]::SetCursorPos(($x-8*$i),$y)
+        Start-Sleep -Milliseconds 40
+      }
+    } finally { [W]::mouse_event(4,0,0,0,[UIntPtr]::Zero) }
+    Start-Sleep -Milliseconds 250
+    [W]::List()
+    [void][W]::SetCursorPos(20,20)
+    Start-Sleep -Milliseconds 400
+    [W]::List()
+  }
   'resize' {
     $wh = $arg.Split('x')
     [W]::Resize([int]$wh[0],[int]$wh[1])

@@ -25,6 +25,16 @@ module.exports = async function modes({ app, page, ps, wins, shot, sleep, check 
     check(label, advanced && result.ok, { ...result, advanced });
   };
   console.log('Original display',original);
+  const rect = rows => rows.find(w=>w.title==='Plastinka mini').rect;
+  const [l,t,r,b] = rect(wins());
+  const point = [Math.round((l+r)/2),Math.round(t+(b-t)*0.28)];
+  const [moved,released] = ps('drag',point.join(',')).split(/\r?\n/).map(line=>rect(JSON.parse(line)));
+  check('Physical drag and release', moved[0]<l-50 && moved[0]===released[0],{l,moved,released});
+  await app.evaluate(({BrowserWindow,screen})=>{
+    const mini = BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Plastinka mini');
+    const wa = screen.getPrimaryDisplay().workArea;
+    mini.setPosition(wa.x+wa.width-mini.getBounds().width,wa.y+50);
+  });
   const browser = await chromium.launch({ channel:'chrome', headless:false, args:['--window-position=0,0','--window-size=850,640'] });
   try {
     const ctx = await browser.newContext({viewport:null});
@@ -44,6 +54,7 @@ module.exports = async function modes({ app, page, ps, wins, shot, sleep, check 
       const over = visible(rows);
       return {ok: playing && over && fullscreen===full && fg?.title.startsWith('PlVideo'), playing,fullscreen,over,foreground:fg?.title};
     };
+    await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.isMinimizable()).minimize());
     await measure('Chrome windowed video',()=>videoMode(false));
     await v.click();
     await measure('Chrome fullscreen video',()=>videoMode(true));
@@ -79,6 +90,7 @@ module.exports = async function modes({ app, page, ps, wins, shot, sleep, check 
     check('Multiple desktop resolutions',modes.size>1,[...modes]);
   } finally {
     await browser.close();
+    await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.isMinimized())?.restore());
     if(await size()!==original) ps('resize',original);
   }
 };

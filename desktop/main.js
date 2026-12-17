@@ -2,7 +2,7 @@
 // The player itself is the same web app (../index.html + ../engine.js, copied into ./app at build time).
 // The desktop shell adds what a browser can't: a frameless, transparent, always-on-top mini player,
 // global shortcuts that work in games, and "Open with Plastinka" for audio files.
-const { app, BrowserWindow, ipcMain, shell, globalShortcut, screen, Tray, Menu, nativeImage, Notification, net } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, globalShortcut, screen, powerMonitor, Tray, Menu, nativeImage, Notification, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -127,7 +127,13 @@ function create() {
     child.on('always-on-top-changed', (e, on) => { if (!on) setTimeout(top, 50); });
     child.on('blur', top); child.on('show', top);
     child.setIgnoreMouseEvents(true, { forward: true });
-    setTimeout(() => onScreen(child), 400);
+    let fit;
+    const scheduleFit = () => {
+      clearTimeout(fit);
+      fit = setTimeout(() => { if (!drag) onScreen(child); }, 100);
+    };
+    child.on('resize', scheduleFit);
+    scheduleFit();
     // A competing topmost window can cover the player without changing its flag.
     // Only use the shorter recovery interval while another Windows app has focus.
     let keep;
@@ -140,7 +146,11 @@ function create() {
       keep = setTimeout(recover, background ? 40 : 700);
     };
     recover();
-    child.on('closed', () => { clearTimeout(keep); if (mini === child) { if (drag) { clearTimeout(drag.cap); clearInterval(drag.t); } drag = null; mini = null; } });
+    child.on('closed', () => {
+      clearTimeout(keep);
+      clearTimeout(fit);
+      if (mini === child) { drag = null; mini = null; }
+    });
   });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } });
   win.on('closed', () => { log('main window closed'); win = null; if (mini) mini.close(); });
@@ -151,20 +161,24 @@ function create() {
 ipcMain.on('mini-opened', () => { if (win && !win.isVisible()) makeTray(); });
 ipcMain.on('mini-closed', () => {});
 ipcMain.on('mini-ignore', (e, ignore, forward) => { if (mini && !mini.isDestroyed()) mini.setIgnoreMouseEvents(!!ignore, ignore ? { forward: !!forward } : undefined); });
-// dragging the mini player: follow the real cursor position (robust on any DPI / multi-monitor)
+// Only move in response to captured pointer motion. A missing pointerup must
+// never leave a cursor polling loop running over another application.
 let drag = null;
-ipcMain.on('mini-drag', (e, on) => {
-  if (drag) { clearTimeout(drag.cap); clearInterval(drag.t); drag = null; if (mini && !mini.isDestroyed()) onScreen(mini); }
-  if (!on || !mini || mini.isDestroyed()) return;
-  const c0 = screen.getCursorScreenPoint(), b0 = mini.getBounds();
-  drag = { t: setInterval(() => {
-    if (!mini || mini.isDestroyed()) { clearTimeout(drag.cap); clearInterval(drag.t); drag = null; return; }
-    const c = screen.getCursorScreenPoint(); const b = mini.getBounds();
-    mini.setBounds({ x: b0.x + c.x - c0.x, y: b0.y + c.y - c0.y, width: b.width, height: b.height });
-  }, 8) };
-  drag.cap = setTimeout(() => { if (drag) { clearTimeout(drag.cap); clearInterval(drag.t); drag = null; } }, 20000);
+ipcMain.on('mini-drag', (e, action) => {
+  if (!mini || mini.isDestroyed() || e.sender !== win?.webContents) return;
+  if (action === 'end') {
+    drag = null;
+    onScreen(mini);
+    return;
+  }
+  const cursor = screen.getCursorScreenPoint();
+  if (action === 'start') {
+    const b = mini.getBounds();
+    drag = { dx: cursor.x - b.x, dy: cursor.y - b.y };
+  } else if (action === 'move' && drag) {
+    mini.setPosition(cursor.x - drag.dx, cursor.y - drag.dy);
+  }
 });
-ipcMain.on('mini-move', (e, x, y) => { if (mini && !mini.isDestroyed()) { const b = mini.getBounds(); mini.setBounds({ x: Math.round(x), y: Math.round(y), width: b.width, height: b.height }); } });
 // shortcuts that work everywhere (games, other programs, the mini player)
 ipcMain.on('global-keys', (e, list) => {
   globalShortcut.unregisterAll();
@@ -173,7 +187,7 @@ ipcMain.on('global-keys', (e, list) => {
   if (failed.length) send('global-keys-failed', failed); // another program already uses them
 });
 ipcMain.on('playing', (e, v) => { playing = !!v; });
-ipcMain.on('mini-drag-end', () => { if (mini) onScreen(mini); });
+
 app.on('will-quit', () => { if (app.isReady()) globalShortcut.unregisterAll(); });
 
 if (!app.requestSingleInstanceLock()) { app.exit(0); }
@@ -183,7 +197,24 @@ else {
   app.on('open-file', (e, p) => { e.preventDefault(); sendFiles([p]); }); // macOS
   app.whenReady().then(() => {
     create(); pending.push(...filesFrom(process.argv));
-    const fix = () => { onScreen(win); onScreen(mini); };
+    let settled;
+    const fix = () => {
+      drag = null;
+      onScreen(win);
+      onScreen(mini);
+      // Display drivers can report a temporary work area during a mode switch.
+      clearTimeout(settled);
+      settled = setTimeout(() => {
+        if (!drag) onScreen(mini);
+        if (!quitting && mini && !mini.isDestroyed()) {
+          mini.setAlwaysOnTop(true, 'screen-saver', 1);
+          mini.moveTop();
+        }
+      }, 500);
+    };
+    screen.on('display-added', fix);
+    powerMonitor.on('resume', fix);
+    powerMonitor.on('unlock-screen', fix);
     screen.on('display-removed', fix); screen.on('display-metrics-changed', fix);
     setTimeout(checkUpdate, 8000);
   });
