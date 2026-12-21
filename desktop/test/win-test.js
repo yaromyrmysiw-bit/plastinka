@@ -140,6 +140,15 @@ const above = (list, a, b) => { const A = list.find(w => w.title === a), B = lis
   });
   await require("./collection")(page,check);
   await app.close();
+  if (process.env.GITHUB_ACTIONS === 'true' && process.env.PLASTINKA_INSTALLER) {
+    // Only reinstall in the disposable CI directory, never in a developer's profile.
+    const dest = path.resolve(process.env.RUNNER_TEMP, 'Plastinka Beta');
+    if (path.dirname(EXE) !== dest) throw Error('Unexpected installation directory');
+    execFileSync(process.env.PLASTINKA_INSTALLER, ['/S', '/D=' + dest], {
+      windowsVerbatimArguments: true, timeout: 120000
+    });
+    check('reinstall completed', fs.existsSync(EXE));
+  }
   const restarted = await launch();
   try {
     const restored = await restarted.firstWindow();

@@ -5,7 +5,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out);
 fs.cpSync('../icons', 'app/icons', { recursive: true });
 fs.cpSync('demos', 'app/demos', { recursive: true });
-for (const name of ['../engine.js', 'controls.js', 'collection.js']) {
+for (const name of ['../engine.js', 'controls.js', 'collection.js', 'LICENSE-Lucide.txt', 'PRIVACY-RU.md']) {
   fs.copyFileSync(name, path.join(out, path.basename(name)));
 }
 // Keep the browser edition's fonts, PWA registration and inline scripts out of Electron.
