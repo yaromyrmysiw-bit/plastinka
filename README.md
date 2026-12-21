@@ -4,7 +4,15 @@ Vinyl music player with a mini DJ rack, made to run in the browser and install l
 
 **Open:** https://yaromyrmysiw-bit.github.io/plastinka/
 
-## Install as a program
+## Windows x64 · 1.1.0 Beta 1
+
+**[Скачать установщик / Download installer (.exe, 120 MiB)](https://github.com/yaromyrmysiw-bit/plastinka/releases/download/v1.1.0-beta.1/Plastinka-Setup-1.1.0-beta.1.exe)**
+
+[Beta notes and checksum](https://github.com/yaromyrmysiw-bit/plastinka/releases/tag/v1.1.0-beta.1) · [Stable release](https://github.com/yaromyrmysiw-bit/plastinka/releases/latest)
+
+This Windows beta is unsigned. Back up your profile and original music before upgrading from 1.0.0.
+
+## Install the web app
 1. Open the link in **Chrome** or **Edge**.
 2. Click the install icon in the address bar (or menu ⋮ → *Install Plastinka*).
 3. Plastinka appears on the desktop and in the Start menu, opens in its own window and works offline.
