@@ -1,0 +1,63 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plastinka • Решение о выпуске</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:40px 5%;max-width:1100px;background:#f4f4ef;color:#212923;font:16px/1.5 system-ui}header{display:flex;align-items:center;gap:14px;letter-spacing:2px;font-size:13px;font-weight:bold}i{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle,#fff 3%,#fa753d 4% 26%,#191e1a 27%)}h1{font-size:clamp(28px,5vw,52px);line-height:1.04;letter-spacing:-.04em;margin:28px 0 15px}p{max-width:73ch}aside{background:#19362e;color:white;border-radius:18px;padding:24px;margin:26px 0}progress{width:100%;accent-color:#e4fa90;margin-top:12px}h2{font-size:19px;margin:28px 0 8px}article{display:grid;grid-template-columns:1fr minmax(160px,35%);gap:10px;align-items:center;background:white;border-bottom:1px solid #ddd;padding:14px}label{display:flex;gap:10px;cursor:pointer}input[type=checkbox]{width:19px;height:19px;flex-shrink:0;accent-color:#146248}input[type=text],button{font:inherit;padding:9px 12px;border:1px solid #ced5ce;border-radius:8px;min-width:0}button{background:#19362e;color:white;cursor:pointer}small{color:#4a6053}output{font-weight:bold;font-size:20px}footer{margin-top:24px}a{color:#176247}@media(max-width:630px){article{grid-template-columns:1fr}}@media print{button{display:none}article{break-inside:avoid}aside{background:white;color:black}}
+</style>
+<header><i></i> PLASTINKA / WINDOWS x64 / 1.1.0 BETA 1</header>
+<h1>Можно ли открывать бету?</h1>
+<p>Отметьте проверку и впишите подтверждение. Счётчик учитывает только строки с обеими отметками. Заполненный лист помогает принять решение, публикация всегда ручная.</p>
+<aside><output id="summary"></output><progress id="bar"></progress></aside>
+<div id="items"></div>
+<footer><button id="save">Скачать отчёт TXT</button> <button onclick="window.print()">Печать / PDF</button>
+<p><small id="hint">Ответы хранятся в этом браузере для данной версии. Сохраните отчёт перед переносом файла. Не записывайте персональные данные участников.</small></p>
+<a href="https://github.com/yaromyrmysiw-bit/plastinka/actions/runs/50888300535">Проверить журнал Windows</a></footer>
+<script>
+const groups=[
+['01   Сборка и данные',
+'Установщик прошёл проверку на чистой Windows x64',
+'После переустановки сохранились треки, отметки и плейлист',
+'Обновление с предыдущего публичного выпуска проверено на копии профиля',
+'Импорт JSON дважды не создаёт дубликатов',
+'На 5 000 файлах и при нехватке места нет тихой потери данных',
+'Предыдущую версию удалось восстановить на отдельном профиле'],
+['02   На компьютере пользователя',
+'Четыре часа прослушивания, пик ниже 1 000 МБ и рост до 50 МБ после прогрева',
+'Подтверждена совместимость с заявленными играми и оконными режимами',
+'Сон, пробуждение и смена устройства вывода не приводят к скачку громкости',
+'Два дисплея с разным масштабом, отключение внешнего монитора',
+'В OBS проверена запись, ограничения приватности описаны',
+'Нет открытых P0 или P1, ввод всегда можно вернуть'],
+['03   Проверка ценности',
+'16 из 20 самостоятельно включили миниплеер со своей музыкой за три минуты',
+'18 из 20 вернули управление мышью за 30 секунд',
+'10 из 20 подтвердили повторное использование через неделю'],
+['04   Готовность к распространению',
+'Подпись и издатель подтверждены для установщика и приложения',
+'Права на бренд, демотреки и лицензии зависимостей проверены',
+'Опубликованы условия, сведения о данных и канал поддержки',
+'Записаны версия, коммит, SHA-256 и ограничения совместимости',
+'Назначен ответственный за остановку выдачи и откат']];
+const key='plastinka-checklist-1.1.0-beta.1',rows=[];
+let data=[[true,'Windows 50888300535 · NSIS x64'],[true,'50888300535 · повторная установка той же версии'],[false,''],[true,'50888300535 · повторный импорт, 0 дубликатов']];
+try{const saved=localStorage.getItem(key);if(saved)data=JSON.parse(saved)}catch{}
+function update(){
+ const state=rows.map(({box,note})=>[box.checked,note.value]);
+ const n=state.filter(([yes,why])=>yes&&why.trim()).length;
+ bar.max=rows.length;bar.value=n;
+ summary.textContent=n+' / '+rows.length+' подтверждено · '+(n===rows.length?'готово к рассмотрению':'публичный выпуск отложен');
+ try{localStorage.setItem(key,JSON.stringify(state))}catch{hint.textContent='Браузер не сохраняет ответы. Скачайте отчёт до закрытия страницы.'}
+}
+for(const [title,...list] of groups){
+ const h=document.createElement('h2');h.textContent=title;items.append(h);
+ for(const name of list){
+ const a=document.createElement('article'),label=document.createElement('label'),box=document.createElement('input'),note=document.createElement('input');
+ const rec=data[rows.length]||[];
+ box.type='checkbox';box.checked=!!rec[0];note.type='text';note.value=rec[1]||'';note.placeholder='Ссылка или результат';note.setAttribute('aria-label','Подтверждение — '+name);
+ label.append(box,name);a.append(label,note);items.append(a);rows.push({box,note,name});box.onchange=note.oninput=update;
+ }}
+update();
+document.getElementById('save').onclick=()=>{
+ const report=['Plastinka 1.1.0-beta.1',new Date().toISOString(),summary.textContent,...rows.map(({box,note,name})=>(box.checked&&note.value.trim()?'[+] ':'[ ] ')+name+' — '+note.value)];
+ const a=document.createElement('a');a.download='Plastinka-beta-review.txt';a.href=URL.createObjectURL(new Blob([report.join('\n')],{type:'text/plain;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+</script></html>
