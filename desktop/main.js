@@ -57,18 +57,49 @@ function onScreen(w) {
   const y = Math.min(Math.max(b.y, wa.y), wa.y + wa.height - Math.min(b.height, wa.height));
   if (x !== b.x || y !== b.y) w.setBounds({ x, y, width: b.width, height: b.height });
 }
+let prefs = {};
+function positionMini(w = mini, display) {
+  if (!w || w.isDestroyed() || drag) return;
+  if (!['tl','tr','bl','br'].includes(prefs.corner)) return onScreen(w);
+  const b = w.getBounds();
+  const a = (display || screen.getDisplayMatching(b)).workArea;
+  const gap = Math.min(64, Math.max(0, Number(prefs.gap) || 0));
+  const x = prefs.corner.endsWith('r') ? a.width - b.width - gap : gap;
+  const y = prefs.corner.startsWith('b') ? a.height - b.height - gap : gap;
+  w.setPosition(a.x + Math.max(0, Math.min(x, a.width-b.width)), a.y + Math.max(0, Math.min(y, a.height-b.height)));
+}
+ipcMain.on('desktop-options', (e, options) => {
+  if (e.sender !== win?.webContents || !options) return;
+  prefs = options;
+  if (mini && !mini.isDestroyed()) {
+    mini.setOpacity(Math.max(.35, Math.min(1, Number(prefs.opacity)/100 || 1)));
+    positionMini();
+  }
+});
+ipcMain.on('recover-mini', e => {
+  if (e.sender === win?.webContents) positionMini(mini, screen.getPrimaryDisplay());
+});
 function showMain() { if (!win) return create(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function send(ch, ...a) { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); }
 function makeTray() {
   if (tray) return;
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'app', 'icons', 'favicon-32.png')));
   tray.setToolTip('Plastinka');
+  const action = (label,id) => ({label,click:()=>send('desktop-command',id)});
+  const key = (label,id) => ({label,click:()=>send('global-key',id)});
   const menu = () => Menu.buildFromTemplate([
     { label: 'Open Plastinka', click: showMain },
     { label: playing ? 'Pause' : 'Play', click: () => send('global-key', 'play') },
     { label: 'Next track', click: () => send('global-key', 'next') },
     { label: 'Previous track', click: () => send('global-key', 'prev') },
     { label: 'Mini player', click: () => send('global-key', 'mini') },
+    action('Unlock mini player','unlock'),
+    action('Bring back to primary screen','recover'),
+    { label:'Profiles',submenu:[action('Game','game'),action('Stream','stream'),action('Work','work'),action('Night','night'),action('My layout','load')] },
+    { label:'Audio',submenu:[key('Mute / unmute','mute'),action('Quiet for call / restore','duck'),key('Volume up','volUp'),key('Volume down','volDown'),key('Back 5 s','back'),key('Forward 5 s','fwd'),key('Like / unlike','like'),key('Shuffle','shuffle'),key('Repeat','repeat')] },
+    { label:'Sleep timer',submenu:[action('After this track','timerEnd'),action('30 min','timer30'),action('60 min','timer60'),action('Cancel','timerOff')] },
+    action(prefs.noKeys ? 'Enable global shortcuts' : 'Disable global shortcuts','keys'),
+    { label:'Desktop settings',click:()=>{showMain();send('desktop-command','settings');} },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } }
   ]);
@@ -83,7 +114,7 @@ function checkUpdate() {
   req.on('response', r => { r.on('data', c => body += c); r.on('end', () => {
     try { const j = JSON.parse(body), n = +String(j.tag_name || '').replace(/\D/g, ''); if (n > BUILD) {
       send('update', j.html_url);
-      if (Notification.isSupported()) { const no = new Notification({ title: 'Plastinka', body: 'A new version is available. Click to download.' }); no.on('click', () => shell.openExternal(j.html_url)); no.show(); }
+      if (!prefs.quiet && Notification.isSupported()) { const no = new Notification({ title: 'Plastinka', body: 'A new version is available. Click to download.' }); no.on('click', () => shell.openExternal(j.html_url)); no.show(); }
     } } catch (e) {}
   }); });
   req.on('error', () => {}); req.end();
@@ -97,7 +128,7 @@ function create() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, backgroundThrottling: false }
   });
   // closing the window while music plays or the mini player is open keeps Plastinka running in the tray
-  win.on('close', e => { if (quitting) return; if (playing || mini) { e.preventDefault(); win.hide(); makeTray(); if (!app._trayHint && Notification.isSupported()) { app._trayHint = 1; new Notification({ title: 'Plastinka keeps playing', body: 'It is in the tray (next to the clock). Right-click the icon to quit.' }).show(); } } });
+  win.on('close', e => { if (quitting) return; if (playing || mini || prefs.keepTray) { e.preventDefault(); win.hide(); makeTray(); if (!prefs.quiet && !app._trayHint && Notification.isSupported()) { app._trayHint = 1; new Notification({ title: 'Plastinka keeps playing', body: 'It is in the tray (next to the clock). Right-click the icon to quit.' }).show(); } } });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.on('did-finish-load', () => { const p = pending; pending = []; sendFiles(p); });
 
@@ -119,6 +150,7 @@ function create() {
   });
   win.webContents.on('did-create-window', child => {
     mini = child;
+    makeTray();
     const top = () => { if (!child.isDestroyed()) child.setAlwaysOnTop(true, 'screen-saver', 1); };
     top();
     child.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -131,7 +163,7 @@ function create() {
     let fit;
     const scheduleFit = () => {
       clearTimeout(fit);
-      fit = setTimeout(() => { if (!drag) onScreen(child); }, 100);
+      fit = setTimeout(() => { if (!drag) positionMini(child); }, 100);
     };
     child.on('resize', scheduleFit);
     scheduleFit();
@@ -186,7 +218,7 @@ ipcMain.on('mini-drag', (e, action) => {
     return;
   }
   const cursor = screen.getCursorScreenPoint();
-  if (mini.locked) return;
+  if (mini.locked || prefs.freeze) return;
   if (action === 'start') {
     const b = mini.getBounds();
     drag = { dx: cursor.x - b.x, dy: cursor.y - b.y };
@@ -199,7 +231,7 @@ ipcMain.on('global-keys', (e, list) => {
   globalShortcut.unregisterAll();
   const failed = [];
   (list || []).forEach(([id, acc]) => { let ok = false; try { ok = globalShortcut.register(acc, () => send('global-key', id)); } catch (er) {} if (!ok) failed.push(acc); });
-  if (failed.length) send('global-keys-failed', failed); // another program already uses them
+  if (failed.length) { makeTray(); send('global-keys-failed', failed); } // another program already uses them
 });
 ipcMain.on('playing', (e, v) => { playing = !!v; });
 
@@ -207,11 +239,15 @@ app.on('will-quit', () => { if (app.isReady()) globalShortcut.unregisterAll(); }
 
 if (!app.requestSingleInstanceLock()) { app.exit(0); }
 else {
-  app.on('second-instance', (e, argv) => { showMain(); sendFiles(filesFrom(argv)); });
+  app.on('second-instance', (e, argv) => {
+    const files = filesFrom(argv);
+    if (!files.length || prefs.focusImport !== false) showMain();
+    sendFiles(files);
+  });
   app.on('before-quit', () => { quitting = true; log('quit'); });
   app.on('open-file', (e, p) => { e.preventDefault(); sendFiles([p]); }); // macOS
   app.whenReady().then(() => {
-    create(); pending.push(...filesFrom(process.argv));
+    create(); makeTray(); pending.push(...filesFrom(process.argv));
     let settled;
     const fix = () => {
       drag = null;
@@ -220,7 +256,7 @@ else {
       // Display drivers can report a temporary work area during a mode switch.
       clearTimeout(settled);
       settled = setTimeout(() => {
-        if (!drag) onScreen(mini);
+        if (!drag) positionMini();
         if (!quitting && mini && !mini.isDestroyed()) {
           mini.setAlwaysOnTop(true, 'screen-saver', 1);
           mini.moveTop();
@@ -228,6 +264,8 @@ else {
       }, 500);
     };
     screen.on('display-added', fix);
+    powerMonitor.on('lock-screen', () => send('desktop-command','pauseLock'));
+    powerMonitor.on('suspend', () => send('desktop-command','pauseSleep'));
     powerMonitor.on('resume', fix);
     powerMonitor.on('unlock-screen', fix);
     screen.on('display-removed', fix); screen.on('display-metrics-changed', fix);

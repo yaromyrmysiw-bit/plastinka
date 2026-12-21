@@ -90,6 +90,8 @@ const above = (list, a, b) => { const A = list.find(w => w.title === a), B = lis
 
   try { await require('./modes')({ app, page, ps, wins, shot, sleep, check }); }
   catch (err) { check('Windows modes test', false, String(err)); }
+  try { await require('./controls')({ page, app, check, sleep, wins, shot }); }
+  catch (err) { check('Desktop controls test', false, String(err)); }
   phase = 'import';
   await page.evaluate(() => {
     const n = 44100 * 2 * 120;

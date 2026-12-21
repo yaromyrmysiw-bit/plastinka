@@ -6,5 +6,6 @@ fs.mkdirSync(out);
 fs.cpSync('../icons', 'app/icons', { recursive: true });
 fs.cpSync('demos', 'app/demos', { recursive: true });
 fs.copyFileSync('../engine.js', 'app/engine.js');
+fs.copyFileSync('controls.js', 'app/controls.js');
 const html = fs.readFileSync('../index.html', 'utf8');
-fs.writeFileSync('app/index.html', html.replace('<script src="engine.js">', '<script src="demos/metadata.js"></script>\n<script src="engine.js">'));
+fs.writeFileSync('app/index.html', html.replace('<script src="engine.js"></script>', '<script src="engine.js"></script><script src="controls.js"></script>').replace('<script src="engine.js">', '<script src="demos/metadata.js"></script>\n<script src="engine.js">'));

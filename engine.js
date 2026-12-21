@@ -80,12 +80,14 @@ function initAudio() {
   if (E.s.sink && ctx.setSinkId) ctx.setSinkId(E.s.sink === 'default' ? '' : E.s.sink).catch(() => {});
   applyMix(true);
 }
+let duck = false;
+E.setDuck = on => { duck = on; applyMix(); };
 function applyMix(now) {
   if (!E.ctx) return;
   const t = E.ctx.currentTime, k = now ? 0.001 : 0.04, r = E.s.reverb;
   E.dry.gain.setTargetAtTime(1 - r * 0.45, t, k);
   E.wet.gain.setTargetAtTime(r * 0.85, t, k);
-  E.master.gain.setTargetAtTime(E.s.muted ? 0 : E.s.volume * E.s.volume, t, k);
+  E.master.gain.setTargetAtTime(E.s.muted ? 0 : Math.min(E.s.volume, (E.s.desktop?.cap || 100)/100) ** 2 * (duck ? 0.2 : 1), t, k);
 }
 
 /* ---------- tempo ---------- */
@@ -150,6 +152,7 @@ function fadeTo(param, target, now, dur) {
   } catch (e) { try { param.value = target; } catch (e2) {} }
 }
 async function playIndex(ti, mode, fadeSec, plan) {
+  cancelSleepFade();
   initAudio();
   if (E.ctx.state !== 'running') { try { await E.ctx.resume(); } catch (e) {} }
   const t = E.tracks[ti]; if (!t) return;
@@ -195,9 +198,12 @@ async function playIndex(ti, mode, fadeSec, plan) {
   }
   E.loadTok = (E.loadTok || 0) + 1; const tok = E.loadTok;
   try { await nd.el.play(); } catch (e) { if (tok === E.loadTok && e.name !== 'AbortError') { console.warn(e); toast('Could not play ' + t.title); } }
+  if (tok !== E.loadTok) return;
+  if (nd.el.paused && E.playing) E.playing = false;
   mediaSession(); E.emit('track', t); E.emit('state'); E.emit('lib');
 }
 function pause() {
+  cancelSleepFade();
   if (E.fadeUntil) finishFades(); E.playing = false;
   const d = active(); if (d.g && E.ctx) { fadeTo(d.g.gain, 0, E.ctx.currentTime, 0.12); clearTimeout(E.pauseT); E.pauseT = setTimeout(() => { if (!E.playing) E.decks.forEach(x => x.el.pause()); }, 140); } else E.decks.forEach(x => x.el.pause());
   saveResume(); E.emit('state');
@@ -207,7 +213,7 @@ async function resume() {
   if (!E.cur) { const i = E.order[0]; if (i != null) await playIndex(i, 'cut'); return; }
   initAudio(); if (E.ctx.state !== 'running') await E.ctx.resume();
   const d = active(); clearTimeout(E.pauseT); E.playing = true;
-  try { await d.el.play(); } catch (e) { console.warn(e); }
+  try { await d.el.play(); } catch (e) { if (d === active() && d.el.paused) { E.playing = false; E.emit('state'); } console.warn(e); return; }
   fadeTo(d.g.gain, 1, E.ctx.currentTime, 0.15); E.emit('state');
 }
 E.toggle = () => E.playing ? pause() : resume();
@@ -234,11 +240,20 @@ function onEnded(d) {
 E.sleep = null;
 setInterval(() => { if (E.playing) saveResume(); }, 4000);
 addEventListener('pagehide', saveResume);
-E.setSleep = v => { E.sleep = v === 'end' ? { end: true } : v ? { at: Date.now() + v * 60000, min: v } : null; E.stopAfter = v === 'end'; toast(v ? (v === 'end' ? 'Will stop after this track' : 'Sleep timer: ' + v + ' min') : 'Sleep timer off'); E.emit('state'); };
+let sleepFade;
+function cancelSleepFade() {
+  if (!sleepFade) return;
+  clearTimeout(sleepFade);
+  sleepFade = null;
+  applyMix();
+}
+E.setSleep = v => { cancelSleepFade(); E.sleep = v === 'end' ? { end: true } : v ? { at: Date.now() + v * 60000, min: v } : null; E.stopAfter = v === 'end'; toast(v ? (v === 'end' ? 'Will stop after this track' : 'Sleep timer: ' + v + ' min') : 'Sleep timer off'); E.emit('state'); };
 setInterval(() => {
-  if (E.sleep && E.sleep.at && Date.now() >= E.sleep.at && E.playing) {
-    E.sleep = null; if (E.master) E.master.gain.setTargetAtTime(0, E.ctx.currentTime, 1.5);
-    setTimeout(() => { pause(); applyMix(); toast('Sleep timer: paused'); }, 6000);
+  if (E.sleep && E.sleep.at && Date.now() >= E.sleep.at) {
+    E.sleep = null;
+    if (!E.playing) { E.emit('state'); return; }
+    if (E.master) E.master.gain.setTargetAtTime(0, E.ctx.currentTime, 1.5);
+    sleepFade = setTimeout(() => { sleepFade = null; pause(); applyMix(); toast('Sleep timer: paused'); }, 6000);
   }
   if (E.sleep && E.sleep.end && !E.stopAfter) E.sleep = null;
   if (!E.playing || E.loop) return;
@@ -256,7 +271,7 @@ setInterval(() => {
 E.set = (k, v) => {
   E.s[k] = v; save();
   if (k === 'pitch') updateRates();
-  if (k === 'reverb' || k === 'volume' || k === 'muted') applyMix();
+  if (k === 'desktop' || k === 'reverb' || k === 'volume' || k === 'muted') applyMix();
   if (k === 'sync') { E.masterBpm = v ? (E.cur && E.cur.bpm ? E.cur.bpm : null) : null; updateRates(); }
   if (k === 'shuffle') rebuildOrder();
   if (k === 'theme' || k === 'mode' || k === 'accentStyle' || k === 'art') applyTheme();
@@ -1106,8 +1121,9 @@ E.openSettings = sec => {
   const rng = (k, label, min, max, step, out, cls) => `<label class="pl-sr"><span>${label}</span><input type="range" class="range ${cls || ''}" data-set="${k}" min="${min}" max="${max}" step="${step}"><output ${out}></output></label>`;
   const card = (attr, prev, label, pressed) => `<button class="pl-card" ${attr}><span class="pl-prev">${prev}</span><span>${label}</span></button>`;
   const html = `<div class="pl-set">
-    <nav class="pl-set-nav" role="tablist">${[['look', 'Appearance', 'Palette'], ['play', 'Playback', 'Play'], ['sound', 'Sound', 'AudioLines'], ['lib', 'Library & import', 'Library'], ['keys', 'Shortcuts', 'Keyboard']].map(([k, l, ic]) => `<button role="tab" data-sec="${k}">${icon(ic, 17)}<span>${l}</span></button>`).join('')}</nav>
+    <nav class="pl-set-nav" role="tablist">${[['look', 'Appearance', 'Palette'], ['play', 'Playback', 'Play'], ['sound', 'Sound', 'AudioLines'], ['lib', 'Library & import', 'Library'], ['keys', 'Shortcuts', 'Keyboard'], ...(E.desktop ? [['desktop', E.desktop.title(), 'Monitor']] : [])].map(([k, l, ic]) => `<button role="tab" data-sec="${k}">${icon(ic, 17)}<span>${l}</span></button>`).join('')}</nav>
     <div class="pl-set-body">
+      ${E.desktop ? '<section data-pane="desktop" data-notr hidden></section>' : ''}
       <section data-pane="look" hidden><h2>Appearance</h2>
         <h3>Language</h3><div class="seg pl-wide wrap" data-notr>${LANGS.map(([k, n]) => `<button data-opt="lang" data-val="${k}">${n}</button>`).join('')}</div>
         ${E.skinList ? `<h3>App style</h3><div class="pl-cards">${E.skinList.map(([id, n]) => card(`data-skin="${id}"`, SKIN_PREV[id] || '', n)).join('')}</div>` : ''}
@@ -1160,6 +1176,7 @@ E.openSettings = sec => {
         <h3>Mouse</h3><table class="pl-info">${SHORTCUTS.slice(-3).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table></section>
     </div></div>`;
   const { o } = dialog(html, 'wide');
+  E.desktop?.mount(o.querySelector('[data-pane="desktop"]'));
   const show = k => { o.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== k); o.querySelectorAll('[data-sec]').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === k)); store.set('setsec', k); o.querySelector('.pl-set-body').scrollTop = 0; };
   o.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => show(b.dataset.sec));
   const skinMark = () => o.querySelectorAll('[data-skin]').forEach(x => x.setAttribute('aria-pressed', x.dataset.skin === E.skinCur));
@@ -1403,14 +1420,16 @@ function comboOf(e) {
 const keyLabel = c => !c ? '—' : c.replace('ArrowRight', '→').replace('ArrowLeft', '←').replace('ArrowUp', '↑').replace('ArrowDown', '↓').replace('Space', tr('Space'));
 let capture = null;
 function keyHandler(e) {
-  if (capture) return;
+  if (capture || e.isComposing || e.defaultPrevented) return;
   const t = e.target, tag = t && t.tagName;
   if (tag === 'INPUT' && t.type !== 'range' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
   if (tag === 'INPUT' && t.type === 'range' && /Arrow/.test(e.key)) return;
   const c = comboOf(e); if (!c) return;
   if (c === 'Space' && tag === 'BUTTON') return;
   const a = KEYACTS.find(x => keyOf(x) === c); if (!a) return;
-  e.preventDefault(); a[3]();
+  e.preventDefault();
+  if (e.repeat && !['volUp','volDown','fwd','back','pitchUp','pitchDown'].includes(a[0])) return;
+  a[3]();
 }
 document.addEventListener('keydown', keyHandler);
 function shortcutsPane(o) {
@@ -1753,13 +1772,13 @@ E.setGlows = setGlows;
 /* frame loop */
 let lastT = performance.now(), lastLive = 0;
 function frame() {
-  const now = performance.now(); if (now - lastT < 7) return;
+  const now = performance.now(); if (now - lastT < (E.s.desktop?.eco ? 41 : 7)) return;
   const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
   spinners.forEach(sp => {
     if (!sp.el.isConnected) return spinners.delete(sp);
     const d = sp.deck != null ? E.decks[sp.deck] : active();
     const tk = sp.trackFn ? sp.trackFn() : d.track, src = tk ? tk.cover : ''; if (src !== sp.src) { sp.src = src; if (src) sp.img.src = src; sp.img.hidden = !src; sp.el.classList.toggle('has-art', !!src); }
-    const target = d.track && tk === d.track && !d.el.paused ? 200 * d.rate : 0;
+    const target = !E.s.desktop?.still && d.track && tk === d.track && !d.el.paused ? 200 * d.rate : 0;
     const tau = target > sp.speed ? 0.45 : 1.1; sp.speed += (target - sp.speed) * (1 - Math.exp(-dt / tau));
     if (Math.abs(sp.speed) < 0.05 && target === 0) sp.speed = 0;
     if (!sp.drag) sp.angle = (sp.angle + sp.speed * dt) % 360;
@@ -1859,10 +1878,10 @@ function openNativeMini() {
   doc.addEventListener('mouseleave', () => { if (!rz && !mv) setIgn(true); });
   setIgn(true);
   f.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || e.target.closest('button,input,.pl-rz,.pl-mini-panel,.pl-mini-tools')) return;
+    if (E.s.desktop?.freeze || E.s.miniLock || e.button !== 0 || e.target.closest('button,input,.pl-rz,.pl-mini-panel,.pl-mini-tools')) return;
     if (!e.target.closest('.pl-gripbar,.pl-mini-v,.pl-mini-meta,.pl-mini[data-type=vinyl]') && !(E.s.miniType === 'bar' && e.target.closest('.pl-mini'))) return;
     e.preventDefault(); e.stopPropagation(); f.setPointerCapture(e.pointerId);
-    mv = { id: e.pointerId };
+    mv = { id: e.pointerId, x:e.screenX, y:e.screenY };
     f.classList.add('is-drag');
     NAT.miniDrag('start');
   }, true);
@@ -1879,6 +1898,10 @@ function openNativeMini() {
     if (!mv || e.pointerId !== mv.id) return;
     e.stopPropagation();
     if (!(e.buttons & 1) || !f.hasPointerCapture(mv.id)) return endMv();
+    if (E.s.desktop?.corner && E.s.desktop.corner !== 'free') {
+      if (Math.hypot(e.screenX-mv.x,e.screenY-mv.y)<4) return;
+      E.desktop.command('free');
+    }
     NAT.miniDrag('move');
   }, true);
   f.addEventListener('pointerup', endMv); f.addEventListener('pointercancel', endMv);
@@ -1894,6 +1917,7 @@ function openNativeMini() {
   w.addEventListener('blur', w._cancelDrag);
   w.addEventListener('pagehide', endMv, { once: true });
   doc.body.classList.toggle('pl-locked', !!E.s.miniLock);
+  E.desktop?.sync();
   try { NAT.miniOpened(); } catch (e) {}
   E.emit('state');
   return w;
@@ -1912,7 +1936,7 @@ if (NAT && NAT.onGlobalKey) {
     if (id === 'mini') return E.openPiP();
     const a = KEYACTS.find(x => x[0] === id); if (a) a[3]();
   });
-  if (E.s.globalKeys !== false) try { NAT.setGlobalKeys(E.GKEYS); } catch (e) {}
+  if (!E.s.desktop?.noKeys && E.s.globalKeys !== false) try { NAT.setGlobalKeys(E.GKEYS); } catch (e) {}
 }
 if (NAT) {
   let lastP = null; E.on('state', () => { const v = !!E.playing; if (v !== lastP) { lastP = v; try { NAT.setPlaying(v); } catch (e) {} } });
@@ -2256,6 +2280,10 @@ const css = `
 .pl-native.pl-locked .pl-mini{opacity:.9}
 .pl-prev{width:100%}
 .pl-mini,.pl-mini *{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.pl-native.private-mini .pl-mini img,.pl-native.private-mini .pl-mini-meta b,.pl-native.private-mini .pl-mini-meta span,.pl-native.private-mini .pl-mp-list{visibility:hidden!important}
+.pl-set .desk-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.pl-set .desk-row .chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.pl-set .desk-row .chip:disabled{opacity:.45}
 .pl-mini img{-webkit-user-drag:none;pointer-events:none}
 .pl-mini .pl-mini-v:focus,.pl-mini .pl-vinyl:focus,.pl-mini .pl-mini-v *:focus{outline:none}
 .pl-mini ::selection{background:transparent}
