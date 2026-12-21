@@ -1165,6 +1165,7 @@ E.openSettings = sec => {
         <div class="pl-row2"><div><b>Output device</b><p data-bind="output"></p></div><button class="chip" data-act="output">${icon('Speaker', 15)}<span>Choose</span></button></div>
       </section>
       <section data-pane="lib" hidden><h2>Library & import</h2>
+        ${E.collection ? '<div data-collection></div>' : ''}
         <div class="pl-row2"><div><b>Add music</b><p>Files stay on this device. You can also drag files or whole folders into the window.</p></div><div class="chips"><button class="chip" data-act="add">${icon('Upload', 15)}<span>Files</span></button><button class="chip" data-act="folder">${icon('FolderInput', 15)}<span>Folder</span></button></div></div>
         <ul class="pl-tips"><li>Title, artist, album and cover come from the file’s tags (MP3 ID3, M4A, FLAC).</li><li>No album tag? The folder name becomes the album.</li><li>No embedded cover? cover.jpg, folder.jpg or any image in the folder is used. Otherwise the track gets a paper label with its name.</li><li>Synced lyrics: put a .lrc file with the same name next to the song.</li><li>Tempo (BPM) and loudness are measured automatically.</li></ul>
         <h3>Formats this browser can play</h3>
@@ -1176,6 +1177,7 @@ E.openSettings = sec => {
         <h3>Mouse</h3><table class="pl-info">${SHORTCUTS.slice(-3).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table></section>
     </div></div>`;
   const { o } = dialog(html, 'wide');
+  E.collection?.mount(o.querySelector('[data-collection]'));
   E.desktop?.mount(o.querySelector('[data-pane="desktop"]'));
   const show = k => { o.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== k); o.querySelectorAll('[data-sec]').forEach(b => b.setAttribute('aria-selected', b.dataset.sec === k)); store.set('setsec', k); o.querySelector('.pl-set-body').scrollTop = 0; };
   o.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => show(b.dataset.sec));

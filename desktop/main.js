@@ -32,7 +32,7 @@ function sendFiles(paths) {
       target.send('audio-end');
     }).catch(err => {
       if (!target.isDestroyed()) target.send('audio-error');
-      log('Audio import failed', err.message);
+      log('Audio import failed', err.code || 'read error');
     });
   }
 }
@@ -108,11 +108,11 @@ function makeTray() {
   tray.setContextMenu(process.platform === 'darwin' ? menu() : null);
 }
 function checkUpdate() {
-  if (!BUILD) return;
+  if (!BUILD || app.getVersion().includes('-')) return;
   const req = net.request({ url: 'https://api.github.com/repos/yaromyrmysiw-bit/plastinka/releases/latest', headers: { 'User-Agent': 'Plastinka-desktop' } });
   let body = '';
   req.on('response', r => { r.on('data', c => body += c); r.on('end', () => {
-    try { const j = JSON.parse(body), n = +String(j.tag_name || '').replace(/\D/g, ''); if (n > BUILD) {
+    try { const j = JSON.parse(body), n = +String(j.tag_name || '').replace(/\D/g, ''); if (n > BUILD && j.html_url === 'https://github.com/yaromyrmysiw-bit/plastinka/releases/tag/desktop-' + n) {
       send('update', j.html_url);
       if (!prefs.quiet && Notification.isSupported()) { const no = new Notification({ title: 'Plastinka', body: 'A new version is available. Click to download.' }); no.on('click', () => shell.openExternal(j.html_url)); no.show(); }
     } } catch (e) {}
@@ -133,7 +133,7 @@ function create() {
   win.webContents.on('did-finish-load', () => { const p = pending; pending = []; sendFiles(p); });
 
   win.webContents.setWindowOpenHandler(({ url, frameName }) => {
-    if (frameName === 'plmini') {
+    if (frameName === 'plmini' && url === 'about:blank') {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
@@ -145,11 +145,13 @@ function create() {
         }
       };
     }
-    if (/^https?:/.test(url)) shell.openExternal(url);
+
     return { action: 'deny' };
   });
   win.webContents.on('did-create-window', child => {
     mini = child;
+    child.webContents.setWindowOpenHandler(() => ({action:'deny'}));
+    child.webContents.on('will-navigate', e => e.preventDefault());
     makeTray();
     const top = () => { if (!child.isDestroyed()) child.setAlwaysOnTop(true, 'screen-saver', 1); };
     top();
@@ -192,7 +194,7 @@ function create() {
       if (mini === child) { drag = null; mini = null; }
     });
   });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } });
+  win.webContents.on('will-navigate', e => e.preventDefault());
   win.on('closed', () => { log('main window closed'); win = null; if (mini) mini.close(); });
   win.webContents.on('unresponsive', () => log('main window unresponsive'));
   win.webContents.on('console-message', (e, level, msg) => { if (level >= 3) log('page error', msg); });

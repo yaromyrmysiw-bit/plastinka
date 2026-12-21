@@ -138,11 +138,13 @@ const above = (list, a, b) => { const A = list.find(w => w.title === a), B = lis
     Plastinka.like(imported[0], true);
     return imported.map(t => t.key).sort();
   });
+  await require("./collection")(page,check);
   await app.close();
   const restarted = await launch();
   try {
     const restored = await restarted.firstWindow();
     await restored.waitForFunction(() => Plastinka.tracks.some(t => t.demo));
+    check('restored playlist persists', await restored.evaluate(()=>Plastinka.lib.playlists.some(p=>p.name==='Night • Ніч' && p.keys.length===2)));
     const library = await restored.evaluate(() => {
       const imports = Plastinka.tracks.filter(t => t.file && /^ram-/.test(t.file.name));
       return { keys: imports.map(t => t.key).sort(), likes: imports.filter(t => Plastinka.isLiked(t)).length };
