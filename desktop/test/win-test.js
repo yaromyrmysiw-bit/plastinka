@@ -5,7 +5,7 @@ const { _electron } = require('playwright-core');
 const { execFileSync, spawn } = require('child_process');
 const fs = require('fs'), path = require('path');
 
-const EXE = path.resolve(__dirname, '../release/win-unpacked/Plastinka.exe');
+const EXE = process.env.PLASTINKA_EXE || path.resolve(__dirname, '../release/win-unpacked/Plastinka.exe');
 const OUT = path.resolve(__dirname, '../test-out'); fs.mkdirSync(OUT, { recursive: true });
 const ps = (...a) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'win.ps1'), ...a], { encoding: 'utf8' }).trim();
 const wins = () => JSON.parse(ps('list'));

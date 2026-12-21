@@ -13,20 +13,71 @@
   },
   "devDependencies": {
     "electron": "45.4.1",
-    "electron-builder": "26.18.1"
+    "electron-builder": "26.18.1",
+    "playwright-core": "1.65.1"
   },
   "build": {
     "appId": "io.github.yaromyrmysiw-bit.plastinka",
     "productName": "Plastinka",
-    "files": ["main.js", "preload.js", "build.json", "app/**/*"],
-    "directories": { "output": "release" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "build.json",
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    },
     "icon": "../icons/icon-512.png",
     "fileAssociations": [
-      { "ext": ["mp3", "m4a", "aac", "flac", "wav", "ogg", "opus"], "name": "Audio", "role": "Viewer" }
+      {
+        "ext": [
+          "mp3",
+          "m4a",
+          "aac",
+          "flac",
+          "wav",
+          "ogg",
+          "opus"
+        ],
+        "name": "Audio",
+        "role": "Viewer"
+      }
     ],
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Plastinka-Setup-${version}.${ext}" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true },
-    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "category": "public.app-category.music", "artifactName": "Plastinka-${version}.${ext}", "identity": null },
-    "linux": { "target": ["AppImage"], "artifactName": "Plastinka-${version}.${ext}" }
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Plastinka-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.music",
+      "artifactName": "Plastinka-${version}.${ext}",
+      "identity": null
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "artifactName": "Plastinka-${version}.${ext}"
+    }
   }
 }

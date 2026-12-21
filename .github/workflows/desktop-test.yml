@@ -5,8 +5,13 @@ name: Desktop test (Windows)
 on:
   push:
     branches: [main]
-    paths: ['engine.js', 'desktop/**', '.github/workflows/desktop-test.yml']
+    paths: ['engine.js', 'index.html', 'desktop/**', '.github/workflows/desktop-test.yml']
   workflow_dispatch:
+  workflow_call:
+  pull_request:
+    paths: ['engine.js', 'index.html', 'desktop/**', '.github/workflows/desktop*.yml']
+permissions:
+  contents: read
 
 jobs:
   windows:
@@ -20,15 +25,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
-      - run: npm install --no-save --no-audit --no-fund playwright-core@1.65.1
-      - run: npm run prepare-app
-      - run: npx electron-builder --dir --publish never
+      - run: npm ci --no-audit --no-fund
+      - run: node test/tray-unit.js
+      - run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Install candidate into the disposable runner
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release/Plastinka-Setup-*.exe
+          if ($setup.Count -ne 1) { throw 'Expected a single installer' }
+          $dir = Join-Path $env:RUNNER_TEMP 'Plastinka Beta'
+          $result = Start-Process $setup.FullName -ArgumentList "/S /D=$dir" -Wait -PassThru
+          if ($result.ExitCode -ne 0 -or !(Test-Path "$dir/Plastinka.exe")) { throw 'Install failed' }
+          "PLASTINKA_EXE=$dir/Plastinka.exe" >> $env:GITHUB_ENV
       - run: node test/win-test.js
         env:
           SOAK_MIN: '3'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-candidate
+          path: desktop/release/Plastinka-Setup-*.exe
+          if-no-files-found: error
       - if: always()
         uses: actions/upload-artifact@v4
         with:
